@@ -10,7 +10,7 @@
 <style>
 :root{--bg:#10141f;--card:#1a2032;--bd:#2e3548;--ac:#d4a24c;--tx:#eef0f4;--mu:#8b93a7}
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
-body{background:var(--bg);color:var(--tx);padding:12px 12px 40px;max-width:600px;margin:0 auto}
+body{background:var(--bg);color:var(--tx);padding:12px 12px 70px;max-width:600px;margin:0 auto}
 h1{font-size:1.15rem;color:var(--ac);text-align:center;margin-bottom:10px}
 h2{font-size:1rem;margin-bottom:6px}
 .tabs{display:flex;gap:4px;margin-bottom:12px}
@@ -41,6 +41,7 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 .tot{font-size:1.1rem;font-weight:800;color:var(--ac);margin-top:6px}
 </style></head><body>
 <h1>🍞 Cuentas del pan</h1>
+<div id="pb" onclick="sync()" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#a8322a;color:#fff;padding:12px;text-align:center;font-weight:700;font-size:.85rem">⚠️ Cambios sin subir a Drive · toca para subirlos</div>
 <div class="tabs">
 <button id="b0" onclick="show(0)">Pedido</button><button id="b1" onclick="show(1)">Semana</button>
 <button id="b2" onclick="show(2)">Mes</button><button id="b3" onclick="show(3)">Modificar</button><button id="b4" onclick="show(4)">Ajustes</button></div>
@@ -67,7 +68,7 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 <div class="row"><input id="na" placeholder="Artículo"><input id="np" type="number" step="0.01" placeholder="€" style="width:90px"><button onclick="addP()">+</button></div></details></div>
 <div class="card"><h2>🧠 Palabras aprendidas</h2><p class="mu" style="margin-bottom:8px">Cuando corriges una palabra en el aviso, la app lo recuerda y la próxima vez ya no pregunta. Si te equivocaste, bórrala aquí.</p><div id="al"></div></div>
 <div class="card"><h2>👤 Cuenta de Google</h2><p class="mu" style="margin-bottom:8px">Cuenta donde se guarda la copia en Drive.</p><label>Correo</label><input id="cacc" type="email" autocapitalize="none"><label style="display:block;margin-top:8px">ID de cliente de Google (avanzado)</label><input id="ccid" autocapitalize="none"><button class="pri" onclick="cfgSave()">Guardar cuenta</button></div>
-<div class="card"><h2>☁️ Copia en Drive</h2><p class="mu" style="margin-bottom:8px">Se sube sola al guardar un día, en el archivo «Copia seguridad Cuentas Pan.json» (distinto del del obrador). Si cambias de móvil o se borran los datos, pulsa Sincronizar y se recupera todo.</p><button class="pri" style="margin-top:0" onclick="drive()">☁️ Sincronizar ahora</button><p class="mu dr" style="margin-top:8px"></p></div>
+<div class="card"><h2>☁️ Copia en Drive</h2><p class="mu" style="margin-bottom:8px">Se sube sola al guardar un día, en el archivo «Copia seguridad Cuentas Pan.json» (distinto del del obrador). Si cambias de móvil o se borran los datos, pulsa Sincronizar y se recupera todo.</p><button class="pri" style="margin-top:0" onclick="sync()">☁️ Sincronizar ahora</button><p class="mu dr" style="margin-top:8px"></p></div>
 <div class="card"><h2>Copia en archivo</h2><p class="mu" style="margin-bottom:8px">Los datos se guardan en este móvil. Descarga una copia de vez en cuando.</p>
 <div class="row"><button style="flex:1" onclick="exp()">⬇️ Descargar copia</button><button style="flex:1" onclick="$('imp').click()">⬆️ Cargar copia</button></div>
 <input type="file" id="imp" accept=".json" style="display:none" onchange="imp(this)"></div></div>
@@ -267,11 +268,11 @@ function cpCta(i){const hoy=iso(new Date()),r=rango(i);
   const txt='Hola, muy buenas 😊\nLa cuenta desde el '+dmc(a)+' hasta el '+dmc(b)+':\n\n'+c.rows.map(r=>dl(r.d)+': '+r.txt+' = '+eur(r.t)).join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL: '+eur(c.t);
   navigator.clipboard.writeText(txt).then(()=>{
    if(!D.billed[i]||b>D.billed[i]){D.billedPrev[i]=D.billed[i]||null;D.billed[i]=b}
-   save();ov.remove();alert('Copiada la cuenta del '+dm(a)+' al '+dm(b)+'.');refCta();drive()},()=>alert('No se pudo copiar'))};
+   save();ov.remove();alert('Copiada la cuenta del '+dm(a)+' al '+dm(b)+'.');refCta();sync()},()=>alert('No se pudo copiar'))};
  upd()}
 function anulaCta(i){const b=D.billed[i];if(!b)return;const p=D.billedPrev[i];
  if(!confirm('¿Anular la última cuenta copiada (hasta el '+dm(b)+')?\nLa próxima cuenta empezará '+(p?'el '+dm(iso(add(fi(p),1))):'el día 1 del mes')+'.'))return;
- D.billed[i]=p||null;D.billedPrev[i]=null;save();refCta();drive()}
+ D.billed[i]=p||null;D.billedPrev[i]=null;save();refCta();sync()}
 function show(n){micStop(true);for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
  if(n==1)rendS();if(n==2)rendM();if(n==3){$('ed').value=$('fecha').value;rendE()}if(n==4)rendA()}
 
@@ -316,16 +317,54 @@ function setF(s){$('fecha').value=s;dias();prevs()}
 function sw(n){setF(iso(add(mon(fi($('fecha').value)),7*n)))}
 // al abrir: mañana si ya es por la tarde (los pedidos llegan de noche); el domingo pasa a la semana siguiente
 function iniFecha(){const n=new Date();let d=new Date(n.getFullYear(),n.getMonth(),n.getDate(),12);if(n.getHours()>=15)d=add(d,1);if(d.getDay()==0)d=add(d,1);setF(iso(d))}
-function guardar(i){micStop(true);const d=$('fecha').value;if(!d){alert('Elige el día');return}
+async function guardar(i){micStop(true);const d=$('fecha').value;if(!d){alert('Elige el día');return}
  const s=$('st'+i),t=$('ta'+i).value.trim();s.style.display='';
  if(!t){s.textContent='No hay nada que guardar.';return}
- ANS=new Map();const p1=parse(t,d,i);
- if(p1.dudas.length){corrige(p1.dudas).then(m=>{
-   if(!m){s.textContent='⏸️ No se ha guardado nada. Corrige el texto y vuelve a pulsar Guardar.';return}
-   ANS=m;const p2=parse(t,d,i);ANS=new Map();
-   p1.dudas.forEach(u=>{const v=m.get(u.key);if(u.kind!=='b'&&v&&(v in D.prices))D.alias[u.key]=v});save();
-   listo(i,p2)});return}
- listo(i,p1)}
+ ANS=new Map();const p1=parse(t,d,i);let p=p1,m=null;
+ if(p1.dudas.length){m=await corrige(p1.dudas);
+  if(!m){s.textContent='⏸️ No se ha guardado nada. Corrige el texto y vuelve a pulsar Guardar.';return}
+  ANS=m;p=parse(t,d,i);ANS=new Map()}
+ if(!Object.keys(p.res).length)return listo(i,p);
+ // si hubo preguntas o avisos, se enseña la lista completa para revisarla antes de guardar
+ if(m||p.bad.length||p.notes.some(x=>x.startsWith('⚠️'))){
+  const r=await revisa(i,p);
+  if(!r){s.textContent='⏸️ No se ha guardado nada. Corrige el texto y vuelve a pulsar Guardar.';return}
+  p={...p,res:r}}
+ if(m){p1.dudas.forEach(u=>{const v=m.get(u.key);if(u.kind!=='b'&&v&&(v in D.prices))D.alias[u.key]=v});save()}
+ listo(i,p)}
+// lista editable «este cliente llevará esto» antes de guardar
+function revisa(i,p){return new Promise(ok=>{
+ const R={};for(const d in p.res)R[d]={...p.res[d]};
+ const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99';
+ document.body.appendChild(ov);
+ $('panes').innerHTML=Object.keys(D.prices).map(a=>'<option value="'+esc(a)+'">').join('');
+ const av=[...p.notes.filter(x=>x.startsWith('⚠️')),...p.bad.map(x=>'⚠️ no entendido: '+x)];
+ const bx='min-height:36px;background:#3a1a17;color:#f2a39c;flex:none';
+ const pinta=()=>{const old=ov.firstChild?ov.firstChild.scrollTop:0,ds=Object.keys(R).sort();
+  ov.innerHTML='<div class="card" style="width:100%;max-width:440px;margin:0;max-height:90vh;overflow:auto"><h2>📝 '+esc(D.clients[i])+' llevará esto</h2><p class="mu" style="margin:4px 0 8px">Revisa la lista: cambia cantidades, quita o añade panes antes de guardar.</p>'
+  +(av.length?'<pre>'+esc(av.join('\n'))+'</pre>':'')
+  +ds.map((d,k)=>{const o=R[d],v=val(o),ya=(D.days[d]||{})[i];
+   return '<div class="cl"></div><label style="display:block;margin-top:10px">'+esc(cap(dl(d)))+'</label>'
+   +(ya?'<p class="mu">Ya había un pedido guardado este día: se sustituirá.</p>':'')
+   +(Object.keys(o).length?'':'<p class="mu">Vacío. Añade panes abajo.</p>')
+   +Object.keys(o).map(a=>'<div class="row"><span style="flex:1">'+esc(a)+'</span><input type="number" min="0" step="1" class="rq" value="'+o[a]+'" data-d="'+d+'" data-a="'+esc(a)+'" style="width:80px"><button class="rx" data-d="'+d+'" data-a="'+esc(a)+'" style="'+bx+'">✕</button></div>').join('')
+   +'<div class="row"><input list="panes" id="ra'+k+'" placeholder="Añadir pan" style="flex:1"><input id="rn'+k+'" type="number" min="1" value="1" style="width:70px"><button class="rad" data-d="'+d+'" data-k="'+k+'">+</button></div>'
+   +'<div class="tot">'+eur(v.t)+'</div>'+(v.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(v.sp.join(', '))+'</p>':'')}).join('')
+  +'<button class="pri" id="rok">💾 Guardar pedido</button><button class="pri" style="background:#2a3247;color:var(--tx)" id="rno">Cancelar y corregir el texto</button></div>';
+  ov.firstChild.scrollTop=old;
+  $('rno').onclick=()=>{ov.remove();ok(null)};
+  $('rok').onclick=()=>{const out={};
+   for(const d in R){const o={};for(const a in R[d])if(R[d][a]>0)o[a]=R[d][a];if(Object.keys(o).length)out[d]=o}
+   if(!Object.keys(out).length){alert('El pedido está vacío. Añade algún pan o cancela.');return}
+   ov.remove();ok(out)};
+  ov.querySelectorAll('.rq').forEach(e=>e.onchange=()=>{const v=parseFloat(e.value);if(v>0)R[e.dataset.d][e.dataset.a]=v;else delete R[e.dataset.d][e.dataset.a];pinta()});
+  ov.querySelectorAll('.rx').forEach(e=>e.onclick=()=>{delete R[e.dataset.d][e.dataset.a];pinta()});
+  ov.querySelectorAll('.rad').forEach(e=>e.onclick=()=>{const k=e.dataset.k,d=e.dataset.d,t=$('ra'+k).value.trim(),q=parseFloat($('rn'+k).value)||1;if(!t)return;
+   const ex=Object.keys(D.prices).find(x=>na(x)===na(t)),r=ex?{k:ex}:match(t);
+   if(!r){alert('«'+t+'» no está en la lista de panes. Elige uno de los que salen al escribir, o añádelo antes en Ajustes.');return}
+   if(!ex&&r.w&&!confirm('¿Quieres decir «'+r.k+'»?'))return;
+   R[d][r.k]=(R[d][r.k]||0)+q;pinta()})};
+ pinta()})}
 function listo(i,p){const{res,bad,notes,tags}=p,s=$('st'+i);
  if(!Object.keys(res).length){s.textContent='⚠️ '+D.clients[i]+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):'');return}
  fin(i,res,bad,notes,tags)}
@@ -335,7 +374,7 @@ function fin(i,res,bad,notes,tags){const s=$('st'+i),ds=Object.keys(res).sort(),
   msg.push('   '+dl(k)+': '+lineas(k,i,o).join(', ')+' = '+eur(v.t)+(v.sp.length?'\n      ⚠️ sin precio: '+v.sp.join(', '):''))});
  notes.forEach(x=>msg.push('   '+x));
  if(bad.length)msg.push('   ⚠️ no entendido: '+bad.join(' | '));
- $('ta'+i).value='';save();prevs();dias();s.style.display='';s.textContent=msg.join('\n');drive()}
+ $('ta'+i).value='';save();prevs();dias();s.style.display='';s.textContent=msg.join('\n');sync()}
 // parecido de una palabra con la lista de panes (para sugerir)
 function sugiere(u){const a=na(u).replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim(),qs=tk(u),r=(x,y)=>lev(x,y)/Math.max(x.length,y.length,1);
  return Object.keys(D.prices).map(k=>{let sc=Math.min(r(a,na(k)),r(a.replace(/ /g,''),na(k).replace(/ /g,'')));
@@ -371,7 +410,7 @@ function rendS(){T=[];const m=mon(fi($('sd').value||iso(new Date())));const days
   const txt=head+'\n'+(c.rows.length?c.rows.map(r=>dl(r.d)+': '+r.txt+' = '+eur(r.t)).join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL SEMANA: '+eur(c.t):'Sin pedidos');
   const filas=c.rows.map(r=>`<div class="dia"><span>${esc(dl(r.d))}: ${esc(r.txt)}<br><b>${eur(r.t)}</b></span><button onclick="del('${r.d}',${i})">✕</button></div>`).join('');
   return '<div class="card">'+bloque('<h2>'+esc(n)+'</h2>'+filas+'<div class="tot">Total semana: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+pend(i)+'</div>'}).join('')}
-function del(d,i){if(!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;delete D.days[d][i];if(!Object.keys(D.days[d]).length)delete D.days[d];D.del.push(d+'|'+i);delete D.notes[d+'|'+i];save();rendS();drive()}
+function del(d,i){if(!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;delete D.days[d][i];if(!Object.keys(D.days[d]).length)delete D.days[d];D.del.push(d+'|'+i);delete D.notes[d+'|'+i];save();rendS();sync()}
 
 function rendM(){T=[];const v=$('mes').value||iso(new Date()).slice(0,7);const[y,mo]=v.split('-').map(Number);
  const ini=new Date(y,mo-1,1,12),fin=new Date(y,mo,0,12);
@@ -417,23 +456,23 @@ function edSave(i){const d=$('ed').value;if(!d)return;const o={};for(const a in 
  D.days[d]=D.days[d]||{};D.days[d][i]=o;D.del=D.del.filter(x=>x!==d+'|'+i);
  for(const a in o)if(!(a in D.prices))D.prices[a]=null;
  save();dias();prevs();pintE();
- const s=$('es'+i);s.style.display='';s.textContent='✅ Guardado '+dl(d)+': '+lista(o)+' = '+eur(val(o).t);drive()}
+ const s=$('es'+i);s.style.display='';s.textContent='✅ Guardado '+dl(d)+': '+lista(o)+' = '+eur(val(o).t);sync()}
 function edDel(i){const d=$('ed').value;if(!d||!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;
  if(D.days[d]){delete D.days[d][i];if(!Object.keys(D.days[d]).length)delete D.days[d]}
- D.del.push(d+'|'+i);delete D.notes[d+'|'+i];save();dias();prevs();rendE();drive()}
+ D.del.push(d+'|'+i);delete D.notes[d+'|'+i];save();dias();prevs();rendE();sync()}
 function delC(i){const n=D.clients[i];let c=0;for(const d in D.days)if(D.days[d][i])c++;
  if(!confirm('¿Seguro que quieres borrar a '+n+' para siempre?\n'+(c?'Se borrarán también sus '+c+' día(s) de pedidos guardados.':'No tiene pedidos guardados.')+'\nNo se puede deshacer.'))return;
  for(const d in D.days){if(D.days[d][i]){delete D.days[d][i];D.del.push(d+'|'+i);delete D.notes[d+'|'+i];if(!Object.keys(D.days[d]).length)delete D.days[d]}}
- D.gone[i]=1;save();cuadros();dias();rendA();drive()}
+ D.gone[i]=1;save();cuadros();dias();rendA();sync()}
 function addC(){const n=$('nc').value.trim();if(!n)return;
  if(AC().some(c=>na(c.n)===na(n))){alert('Ya existe un cliente con ese nombre');return}
- D.clients.push(n);save();$('nc').value='';cuadros();dias();rendA();drive()}
+ D.clients.push(n);save();$('nc').value='';cuadros();dias();rendA();sync()}
 function cfgSave(){CFG={cid:$('ccid').value.trim()||CFG0.cid,acc:$('cacc').value.trim()};localStorage.setItem('cuentasPanCfg',JSON.stringify(CFG));tc=null;localStorage.removeItem(TK);say('Cuenta guardada. Pulsa Sincronizar para entrar con ella.')}
 function addP(){const a=$('na').value.trim(),p=parseFloat($('np').value);if(!a||isNaN(p))return;D.prices[a.charAt(0).toUpperCase()+a.slice(1)]=p;save();auto();$('na').value='';$('np').value='';rendA()}
 function delP(a){delete D.prices[a];save();rendA();auto()}
 function setP(a,v){D.prices[a]=v===''?null:(parseFloat(v)||0);save();auto()}
 function exp(){const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cuentas-pan-'+iso(new Date())+'.json';a.click()}
-function imp(f){const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.days||!x.prices)throw 0;if(confirm('Se sustituirán los datos de este móvil por los de la copia. ¿Seguro?')){D=x;D.del=D.del||[];D.alias=D.alias||{};D.gone=D.gone||{};D.notes=D.notes||{};D.billed=D.billed||{};D.billedPrev=D.billedPrev||{};D.seed=1;save();cuadros();rendA()}}catch(e){alert('Archivo no válido')}};r.readAsText(f.files[0])}
+function imp(f){const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.days||!x.prices)throw 0;if(confirm('Se sustituirán los datos de este móvil por los de la copia. ¿Seguro?')){D=x;D.del=D.del||[];D.alias=D.alias||{};D.gone=D.gone||{};D.notes=D.notes||{};D.billed=D.billed||{};D.billedPrev=D.billedPrev||{};D.seed=1;save();cuadros();rendA();sync()}}catch(e){alert('Archivo no válido')}};r.readAsText(f.files[0])}
 
 
 // ---- Copia en Drive (archivo propio, no toca el del obrador) ----
@@ -449,11 +488,11 @@ function tok(){return new Promise((ok,ko)=>{rej=ko;
  tc=tc||google.accounts.oauth2.initTokenClient({client_id:CFG.cid,scope:'https://www.googleapis.com/auth/drive.file',callback:()=>{},error_callback:()=>rej&&rej('no se pudo iniciar sesión con Google')});
  tc.callback=r=>{if(r.error)return ko('no se pudo iniciar sesión con Google');localStorage.setItem(TK,JSON.stringify({t:r.access_token,ex:Date.now()+(+r.expires_in||3600)*1000}));ok(r.access_token)};
  tc.requestAccessToken(CFG.acc?{prompt:'',hint:CFG.acc}:{prompt:''})})}
-async function buscar(t){const r=await fetch('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("name = '"+FN+"' and trashed = false")+'&fields=files(id)',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return(await r.json()).files[0]||null}
-async function bajar(t,id){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return r.json()}
+async function buscar(t){const r=await ft('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("name = '"+FN+"' and trashed = false")+'&fields=files(id)',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return(await r.json()).files[0]||null}
+async function bajar(t,id){const r=await ft('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return r.json()}
 async function subir(t,id,obj){const j=JSON.stringify(obj),ct='application/json; charset=UTF-8';let r;
- if(id)r=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:{...H(t),'Content-Type':ct},body:j});
- else{const b='cp'+Date.now();r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{...H(t),'Content-Type':'multipart/related; boundary='+b},body:'--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+JSON.stringify({name:FN,mimeType:'application/json'})+'\r\n--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+j+'\r\n--'+b+'--'})}
+ if(id)r=await ft('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:{...H(t),'Content-Type':ct},body:j});
+ else{const b='cp'+Date.now();r=await ft('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{...H(t),'Content-Type':'multipart/related; boundary='+b},body:'--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+JSON.stringify({name:FN,mimeType:'application/json'})+'\r\n--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+j+'\r\n--'+b+'--'})}
  if(!r.ok)throw 'error '+r.status}
 function fus(rem){const days={};
  for(const d in(rem.days||{}))days[d]={...rem.days[d]};
@@ -461,22 +500,46 @@ function fus(rem){const days={};
  for(const d in D.days)days[d]={...(days[d]||{}),...D.days[d]};
  for(const d in days)if(!Object.keys(days[d]).length)delete days[d];
  return days}
-let dg=false,dq=false;
-async function drive(){if(dg){dq=true;return}dg=true;try{await driveRun()}finally{dg=false;if(dq){dq=false;drive()}}}
+const PK='cuentasPanPend';
+let dg=null,dq=false,LAST=null,SQ=0,SY=null;
+const ft=(u,o)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
+// una sola subida a la vez; si llega otra mientras tanto, se repite al terminar (así nunca se queda nada sin subir)
+function drive(){if(dg){dq=true;return dg}
+ dg=(async()=>{try{do{dq=false;LAST=await Promise.race([driveRun(),new Promise(r=>setTimeout(()=>r('la conexión tarda demasiado'),60000))])}while(dq)}finally{dg=null}return LAST})();return dg}
+function banner(){const b=$('pb');if(b)b.style.display=localStorage.getItem(PK)?'':'none'}
+function prog(p,t){const b=$('syb');if(b)b.style.width=p+'%';const m=$('sym');if(m&&t)m.textContent=t}
+function syCierra(){if(SY){SY.remove();SY=null}}
+// pantalla en mitad con barra de progreso: se quita sola cuando ya está subido
+async function sync(){const id=++SQ;localStorage.setItem(PK,'1');banner();
+ if(!SY){SY=document.createElement('div');SY.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px;z-index:120';
+  SY.innerHTML='<div class="card" style="width:100%;max-width:360px;margin:0;text-align:center"><h2 id="syt"></h2><p class="mu" id="sym" style="margin:8px 0"></p><div style="height:12px;background:var(--bg);border:1px solid var(--bd);border-radius:6px;overflow:hidden"><div id="syb" style="height:100%;width:0;background:var(--ac);transition:width .3s"></div></div><div id="syx"></div></div>';
+  document.body.appendChild(SY)}
+ $('syt').textContent='☁️ Sincronizando…';$('syx').innerHTML='';$('syb').style.background='var(--ac)';prog(5,'Espera, por favor. No cierres la app.');
+ const err=await drive();
+ if(id!==SQ)return;
+ if(!err){prog(100,'✅ Guardado en Drive');setTimeout(()=>{if(id===SQ)syCierra()},600)}
+ else{$('syt').textContent='⚠️ No se ha podido subir';$('syb').style.background='#a8322a';
+  $('sym').textContent='Motivo: '+err+'. Tus cambios están guardados en el móvil y quedan pendientes de subir.';
+  $('syx').innerHTML='<button class="pri" id="syr">🔄 Reintentar ahora</button><button class="pri" style="background:#2a3247;color:var(--tx)" id="syc">Cerrar (se quedan pendientes)</button>';
+  $('syr').onclick=()=>sync();$('syc').onclick=syCierra}}
 async function driveRun(){say('☁️ Conectando con Drive...');
- try{const t=await tok(),f=await buscar(t),rem=f?await bajar(t,f.id):{},antes=D.clients.join();
+ try{prog(15,'Conectando con Google…');const t=await tok();prog(30,'Buscando la copia…');const f=await buscar(t);prog(45,'Descargando…');const rem=f?await bajar(t,f.id):{},antes=D.clients.join();prog(60,'Juntando datos…');
   D.days=fus(rem);for(const k in(rem.billed||{})){const l=D.billed[k],r=rem.billed[k];if(l===undefined)D.billed[k]=r;else if(l&&r&&r>l)D.billed[k]=r}D.notes={...(rem.notes||{}),...D.notes};for(const k in D.notes){const[dd,cc]=k.split('|');if(!(D.days[dd]&&D.days[dd][cc]))delete D.notes[k]}D.alias={...(rem.alias||{}),...D.alias};D.gone={...(rem.gone||{}),...D.gone};
   if((D.fresh||!Object.keys(D.prices).length)&&rem.prices&&Object.keys(rem.prices).length)D.prices=rem.prices;
   delete D.fresh;
   if(rem.clients&&(antes=='Jose,Mariló'||rem.clients.length>D.clients.length))D.clients=rem.clients;
   save();
-  await subir(t,f&&f.id,{app:'cuentas-pan',fecha:new Date().toISOString(),clients:D.clients,prices:D.prices,alias:D.alias,gone:D.gone,notes:D.notes,billed:D.billed,days:D.days});
-  D.del=[];save();if(D.clients.join()!=antes)cuadros();
-  say('☁️ Copia guardada en Drive ('+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+')')
- }catch(e){say('⚠️ No se ha subido a Drive ('+((e&&e.message)||e)+'). Está guardado en el móvil.')}}
-function auto(){try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)drive()}catch(e){}}
+  prog(75,'Subiendo a Drive…');await subir(t,f&&f.id,{app:'cuentas-pan',fecha:new Date().toISOString(),clients:D.clients,prices:D.prices,alias:D.alias,gone:D.gone,notes:D.notes,billed:D.billed,days:D.days});
+  D.del=[];save();if(D.clients.join()!=antes)cuadros();localStorage.removeItem(PK);banner();prog(95,'Terminando…');
+  say('☁️ Copia guardada en Drive ('+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+')');return null
+ }catch(e){const m=(e&&e.name==='AbortError')?'la conexión tarda demasiado':(e instanceof TypeError?'sin conexión':String((e&&e.message)||e));
+  say('⚠️ No se ha subido a Drive ('+m+'). Está guardado en el móvil.');return m}}
+function auto(){sync()}
+// si quedó algo sin subir (sin conexión, cierre...), se reintenta solo al abrir, al volver la conexión o al volver a la app
+function reintenta(){if(!localStorage.getItem(PK)||dg)return;try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)drive()}catch(e){}}
+window.addEventListener('online',reintenta);
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden)micStop(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)micStop(true);else reintenta()});
 iniFecha();$('sd').value=iso(new Date());$('mes').value=iso(new Date()).slice(0,7);
-cuadros();show(0);
+cuadros();show(0);banner();reintenta();
 </script></body></html>
