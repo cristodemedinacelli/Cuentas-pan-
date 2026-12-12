@@ -115,6 +115,10 @@ if(!D.seed){const np={},ren={};
  for(const d in D.days)for(const i in D.days[d]){const o=D.days[d][i];for(const k in ren)if(o[k]!=null){o[ren[k]]=(o[ren[k]]||0)+o[k];delete o[k]}}
  D.prices=np;D.seed=1;save()}
 const AL={'Bolsa de 5 antequeranillos':['bolsa antequerano','bolsa de antequeranos']};
+// palabra partida por el dictado ("ante granillos"): se junta y se compara con la lista
+function fz(q){if(q.length<2)return null;const j=q.join('');if(j.length<7)return null;let b=null;
+ for(const k of Object.keys(D.prices)){const kj=tk(k).join('');if(!kj)continue;const d=lev(j,kj);if(d<=Math.max(2,Math.floor(kj.length*.25))&&(!b||d<b.d))b={k,d}}
+ return b?{k:b.k,w:'he supuesto este, revísalo',alts:[b.k]}:null}
 function match(txt){
  const q=tk(txt);if(!q.length)return null;
  const L=[];
@@ -124,10 +128,10 @@ function match(txt){
    const un=p.filter(x=>!q.some(w=>eq(w,x))).length;
    if(!b||m>b.m||(m===b.m&&un<b.un))b={k,m,un}}
   if(b)L.push(b)}
- if(!L.length)return null;
+ if(!L.length)return fz(q);
  L.sort((a,b)=>b.m-a.m||a.un-b.un);
  const t=L[0];
- if(t.m<q.length)return null;
+ if(t.m<q.length)return fz(q);
  const emp=L.filter(x=>x.m===t.m&&x.un===t.un&&x.k!==t.k);
  let w='';
  if(emp.length)w='también podría ser '+emp.slice(0,2).map(x=>x.k).join(' o ');
@@ -201,7 +205,7 @@ function parse(txt,d0,ci){const res={},bad=[],notes=[];let cur=d0;DB=new Map();
    notes.push('↩︎ '+dl(cur)+': igual que el '+dl(k));return}
   if(VB.test(s2)){
    const bs=res[cur]||{};modif(bs,s2,bad,notes);if(Object.keys(bs).length)res[cur]=bs;else delete res[cur];return}
-  s.split(/[,;]|\sy\s(?=\d)|\s\+\s|(?<!\bde)(?<!\bbolsas?)\s+(?=\d+\s*[a-z])/i).forEach(p0=>{
+  s.split(/[,;]|\sy\s(?=\d)|\s\+\s|(?<!\bde)(?<!\bbolsas?)\s+(?=\d+\s*[a-z])|(?<!\bde)\s+(?=una?\s+[a-záéíóúñ])/i).forEach(p0=>{
    const ys=p0.split(/\s+y\s+/i),parts=(ys.length>1&&ys.every(x=>{DRY=1;const z=item(x);DRY=0;return z&&!z.bad}))?ys:[p0];
    parts.forEach(p=>{const r=item(p);if(!r||r.ign)return;if(r.bad){bad.push(r.bad);return}
     if(r[2])notes.push('⚠️ «'+r[3]+'» → '+r[0]+' ('+r[2]+')');
@@ -221,23 +225,23 @@ function arts(tot){return Object.entries(tot).map(([a,q])=>a+': '+q+(D.prices[a]
 function cp(k){navigator.clipboard.writeText(T[k]).then(()=>alert('Copiado'),()=>alert('No se pudo copiar'))}
 function bloque(h,txt){T.push(txt);return h+'<pre>'+esc(txt)+'</pre><button onclick="cp('+(T.length-1)+')" style="width:100%">📋 Copiar cuenta</button>'}
 
-function show(n){for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
+function show(n){micStop(true);for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
  if(n==1)rendS();if(n==2)rendM();if(n==3){$('ed').value=$('fecha').value;rendE()}if(n==4)rendA()}
 
 function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=AC().map(({n,i})=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('')}
 async function pg(i){try{const t=await navigator.clipboard.readText();const e=$('ta'+i);e.value=(e.value?e.value+'\n':'')+t}catch(e){alert('Mantén pulsado el cuadro y elige Pegar')}}
 // ---- Dictado por voz (micrófono de cada cliente) ----
-let rec=null,recI=-1,recOn=false;
-function micStop(){recOn=false;if(rec){try{rec.stop()}catch(e){}}document.querySelectorAll('[id^=mic]').forEach(b=>{b.textContent='🎤';b.classList.remove('rec')})}
+let rec=null,recI=-1,recOn=false,lastV=0;
+function micStop(ab){recOn=false;if(rec){const r=rec;rec=null;if(ab){r.onend=null;r.onresult=null;r.onerror=null}try{ab?r.abort():r.stop()}catch(e){try{r.stop()}catch(x){}}}document.querySelectorAll('[id^=mic]').forEach(b=>{b.textContent='🎤';b.classList.remove('rec')})}
 function mic(i){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){alert('Este navegador no tiene dictado por voz. Usa el micrófono del teclado del móvil.');return}
  if(recOn){const igual=recI===i;micStop();if(igual)return}
- recI=i;recOn=true;const e=$('ta'+i),b=$('mic'+i);b.textContent='⏹️';b.classList.add('rec');
+ recI=i;recOn=true;lastV=Date.now();const e=$('ta'+i),b=$('mic'+i);b.textContent='⏹️';b.classList.add('rec');
  const go=()=>{rec=new SR();rec.lang='es-ES';rec.interimResults=false;rec.continuous=false;
-  rec.onresult=ev=>{for(let k=ev.resultIndex;k<ev.results.length;k++)if(ev.results[k].isFinal){const t=ev.results[k][0].transcript.trim();if(t)e.value=(e.value&&!/\n$/.test(e.value)?e.value+'\n':e.value)+t}};
+  rec.onresult=ev=>{lastV=Date.now();for(let k=ev.resultIndex;k<ev.results.length;k++)if(ev.results[k].isFinal){const t=ev.results[k][0].transcript.trim();if(t)e.value=(e.value&&!/\n$/.test(e.value)?e.value+'\n':e.value)+t}};
   rec.onerror=ev=>{recOn=false;if(ev.error==='not-allowed'||ev.error==='service-not-allowed')alert('Permite el micrófono para esta página.')};
-  rec.onend=()=>{if(recOn){try{go()}catch(x){micStop()}}else micStop()};
+  rec.onend=()=>{if(recOn&&Date.now()-lastV<25000){try{go()}catch(x){micStop()}}else micStop()};
   rec.start()};
  go()}
 // ---- Pedido anterior encima de cada cuadro ----
@@ -265,7 +269,7 @@ function setF(s){$('fecha').value=s;dias();prevs()}
 function sw(n){setF(iso(add(mon(fi($('fecha').value)),7*n)))}
 // al abrir: mañana si ya es por la tarde (los pedidos llegan de noche); el domingo pasa a la semana siguiente
 function iniFecha(){const n=new Date();let d=new Date(n.getFullYear(),n.getMonth(),n.getDate(),12);if(n.getHours()>=15)d=add(d,1);if(d.getDay()==0)d=add(d,1);setF(iso(d))}
-function guardar(i){const d=$('fecha').value;if(!d){alert('Elige el día');return}
+function guardar(i){micStop(true);const d=$('fecha').value;if(!d){alert('Elige el día');return}
  const s=$('st'+i),t=$('ta'+i).value.trim();s.style.display='';
  if(!t){s.textContent='No hay nada que guardar.';return}
  ANS=new Map();const p1=parse(t,d,i);
@@ -287,7 +291,8 @@ function fin(i,res,bad,notes){const s=$('st'+i),ds=Object.keys(res).sort(),msg=[
  $('ta'+i).value='';save();prevs();dias();s.style.display='';s.textContent=msg.join('\n');drive()}
 // parecido de una palabra con la lista de panes (para sugerir)
 function sugiere(u){const a=na(u).replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim(),qs=tk(u),r=(x,y)=>lev(x,y)/Math.max(x.length,y.length,1);
- return Object.keys(D.prices).map(k=>{let sc=r(a,na(k));
+ return Object.keys(D.prices).map(k=>{let sc=Math.min(r(a,na(k)),r(a.replace(/ /g,''),na(k).replace(/ /g,'')));
+  if(qs.length>1)sc=Math.min(sc,r(qs.join(''),tk(k).join('')));
   for(const w of qs)for(const x of tk(k))sc=Math.min(sc,r(w,x));
   return{k,sc}}).filter(x=>x.sc<=.5).sort((x,y)=>x.sc-y.sc).slice(0,4).map(x=>x.k)}
 // aviso en mitad de la pantalla cuando no entiende algo o no está seguro
@@ -424,6 +429,7 @@ async function driveRun(){say('☁️ Conectando con Drive...');
  }catch(e){say('⚠️ No se ha subido a Drive ('+((e&&e.message)||e)+'). Está guardado en el móvil.')}}
 function auto(){try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)drive()}catch(e){}}
 
+document.addEventListener('visibilitychange',()=>{if(document.hidden)micStop(true)});
 iniFecha();$('sd').value=iso(new Date());$('mes').value=iso(new Date()).slice(0,7);
 cuadros();show(0);
 </script></body></html>
