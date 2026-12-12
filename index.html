@@ -2,6 +2,10 @@
 <html lang="es"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cuentas del pan</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#10141f">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--bg:#10141f;--card:#1a2032;--bd:#2e3548;--ac:#d4a24c;--tx:#eef0f4;--mu:#8b93a7}
@@ -12,12 +16,21 @@ h2{font-size:1rem;margin-bottom:6px}
 .tabs{display:flex;gap:4px;margin-bottom:12px}
 .tabs button{flex:1;background:var(--card);color:var(--mu);padding:0 4px}
 .tabs button.on{background:#2a3247;color:var(--tx)}
+.tabs button{font-size:.8rem}
+.ed button.x{min-height:36px;background:#3a1a17;color:#f2a39c;flex:none}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
 button{min-height:46px;padding:0 12px;border:0;border-radius:8px;font-weight:700;font-size:.92rem;background:#2a3247;color:var(--tx);cursor:pointer}
 .pri{background:var(--ac);color:#171308;width:100%;margin-top:8px}
 textarea,input,select{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:16px;color-scheme:dark}
 textarea{height:110px;margin:6px 0}
 button.rec{background:#a8322a;color:#fff}
+.dias{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 4px}
+.dias button{min-height:62px;padding:4px 0;line-height:1.15;font-size:.85rem;background:#2a3247}
+.dias button.on{background:var(--ac);color:#171308}
+.dias small{display:block;font-weight:600;font-size:.7rem;letter-spacing:1px}
+.wk{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wk button{min-height:40px;flex:none;width:56px}
+.cl{border-top:1px solid var(--bd);margin-top:14px}
 .pv{background:var(--bg);border:1px dashed var(--bd);border-radius:8px;padding:8px;line-height:1.4;cursor:pointer}
 label{font-size:.82rem;color:var(--mu);font-weight:600}
 .row{display:flex;gap:8px;align-items:center;margin:6px 0}
@@ -30,22 +43,29 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 <h1>🍞 Cuentas del pan</h1>
 <div class="tabs">
 <button id="b0" onclick="show(0)">Pedido</button><button id="b1" onclick="show(1)">Semana</button>
-<button id="b2" onclick="show(2)">Mes</button><button id="b3" onclick="show(3)">Ajustes</button></div>
+<button id="b2" onclick="show(2)">Mes</button><button id="b3" onclick="show(3)">Modificar</button><button id="b4" onclick="show(4)">Ajustes</button></div>
 
 <div id="t0">
-<div class="card"><label>Día del pedido</label><input type="date" id="fecha" onchange="prevs()">
+<div class="card"><input type="hidden" id="fecha">
+<div class="wk"><button onclick="sw(-1)">◀</button><label id="sem" style="flex:1;text-align:center"></label><button onclick="sw(1)">▶</button></div>
+<div class="dias" id="dias"></div>
 <div id="cuadros"></div>
-<button class="pri" onclick="guardar()">Guardar día</button>
-<pre id="st" style="display:none"></pre><p class="mu dr" style="margin-top:8px"></p></div></div>
+<p class="mu dr" style="margin-top:10px"></p></div></div>
 
 <div id="t1" style="display:none"><div class="card"><label>Cualquier día de la semana</label><input type="date" id="sd" onchange="rendS()"></div><div id="semana"></div></div>
 
 <div id="t2" style="display:none"><div class="card"><label>Mes</label><input type="month" id="mes" onchange="rendM()"></div><div id="mesv"></div></div>
 
-<div id="t3" style="display:none">
-<div class="card"><h2>Clientes</h2><div id="cl"></div></div>
+<div id="t3" style="display:none"><div class="card ed"><label>Día a modificar</label>
+<div class="wk" style="margin-top:6px"><button onclick="edD(-1)">◀</button><input type="date" id="ed" onchange="rendE()" style="flex:1"><button onclick="edD(1)">▶</button></div>
+<p class="mu" style="margin-top:6px" id="edt"></p></div><div id="edl"></div><datalist id="panes"></datalist></div>
+
+<div id="t4" style="display:none">
+<div class="card"><h2>Clientes</h2><div id="cl"></div>
+<div class="row" style="margin-top:10px"><input id="nc" placeholder="Nombre del nuevo cliente"><button onclick="addC()">+ Añadir</button></div></div>
 <div class="card"><h2>Panes y precios</h2><p class="mu" style="margin-bottom:8px">Cada pan nuevo aparece aquí solo al guardar un pedido: ponle su precio. También puedes añadirlos a mano.</p><div id="pr"></div>
 <div class="row"><input id="na" placeholder="Artículo"><input id="np" type="number" step="0.01" placeholder="€" style="width:90px"><button onclick="addP()">+</button></div></div>
+<div class="card"><h2>👤 Cuenta de Google</h2><p class="mu" style="margin-bottom:8px">Cuenta donde se guarda la copia en Drive.</p><label>Correo</label><input id="cacc" type="email" autocapitalize="none"><label style="display:block;margin-top:8px">ID de cliente de Google (avanzado)</label><input id="ccid" autocapitalize="none"><button class="pri" onclick="cfgSave()">Guardar cuenta</button></div>
 <div class="card"><h2>☁️ Copia en Drive</h2><p class="mu" style="margin-bottom:8px">Se sube sola al guardar un día, en el archivo «Copia seguridad Cuentas Pan.json» (distinto del del obrador). Si cambias de móvil o se borran los datos, pulsa Sincronizar y se recupera todo.</p><button class="pri" style="margin-top:0" onclick="drive()">☁️ Sincronizar ahora</button><p class="mu dr" style="margin-top:8px"></p></div>
 <div class="card"><h2>Copia en archivo</h2><p class="mu" style="margin-bottom:8px">Los datos se guardan en este móvil. Descarga una copia de vez en cuando.</p>
 <div class="row"><button style="flex:1" onclick="exp()">⬇️ Descargar copia</button><button style="flex:1" onclick="$('imp').click()">⬆️ Cargar copia</button></div>
@@ -192,10 +212,10 @@ function arts(tot){return Object.entries(tot).map(([a,q])=>a+': '+q+(D.prices[a]
 function cp(k){navigator.clipboard.writeText(T[k]).then(()=>alert('Copiado'),()=>alert('No se pudo copiar'))}
 function bloque(h,txt){T.push(txt);return h+'<pre>'+esc(txt)+'</pre><button onclick="cp('+(T.length-1)+')" style="width:100%">📋 Copiar cuenta</button>'}
 
-function show(n){for(let i=0;i<4;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
- if(n==1)rendS();if(n==2)rendM();if(n==3)rendA()}
+function show(n){for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
+ if(n==1)rendS();if(n==2)rendM();if(n==3){$('ed').value=$('fecha').value;rendE()}if(n==4)rendA()}
 
-function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=D.clients.map((n,i)=>`<div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea>`).join('')}
+function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=D.clients.map((n,i)=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('')}
 async function pg(i){try{const t=await navigator.clipboard.readText();const e=$('ta'+i);e.value=(e.value?e.value+'\n':'')+t}catch(e){alert('Mantén pulsado el cuadro y elige Pegar')}}
 // ---- Dictado por voz (micrófono de cada cliente) ----
 let rec=null,recI=-1,recOn=false;
@@ -220,18 +240,26 @@ function prevs(){const f=$('fecha').value;if(!f)return;
   if(hoy)t='✅ Ya guardado este día: '+lista(hoy)+' = '+eur(val(hoy).t)+'\n'+t;
   e.style.whiteSpace='pre-line';e.textContent=t})}
 function repite(i){const e=$('ta'+i);if(!e.value.trim())e.value='lo mismo'}
-function guardar(){const d=$('fecha').value;if(!d){alert('Elige el día');return}
- const msg=[];
- D.clients.forEach((n,i)=>{const t=$('ta'+i).value.trim();if(!t)return;const{res,bad,notes}=parse(t,d,i);
-  const ds=Object.keys(res).sort();
-  if(!ds.length){msg.push('⚠️ '+n+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):''));return}
-  msg.push('✅ '+n);
-  ds.forEach(k=>{const o=res[k];D.days[k]=D.days[k]||{};D.days[k][i]=o;D.del=D.del.filter(x=>x!==k+'|'+i);const v=val(o);for(const a in o)if(!(a in D.prices))D.prices[a]=null;
-   msg.push('   '+dl(k)+': '+lista(o)+' = '+eur(v.t)+(v.sp.length?'\n      ⚠️ sin precio: '+v.sp.join(', '):''))});
-  notes.forEach(x=>msg.push('   '+x));
-  if(bad.length)msg.push('   ⚠️ no entendido: '+bad.join(' | '));
-  $('ta'+i).value=''});
- save();prevs();const s=$('st');s.style.display='';s.textContent=msg.length?msg.join('\n'):'No hay nada que guardar.';drive()}
+const DN=['Lun','Mar','Mié','Jue','Vie','Sáb'];
+function dias(){const f=$('fecha').value;if(!f)return;const m=mon(fi(f));
+ $('dias').innerHTML=DN.map((x,k)=>{const d=iso(add(m,k)),pts=D.clients.map((_,i)=>(D.days[d]||{})[i]?'●':'○').join('');
+  return '<button class="'+(d==f?'on':'')+'" onclick="setF(\''+d+'\')">'+x+'<br><b style="font-size:1.1rem">'+fi(d).getDate()+'</b><small>'+pts+'</small></button>'}).join('');
+ $('sem').textContent='Semana del '+dm(iso(m))+' al '+dm(iso(add(m,5)))}
+function setF(s){$('fecha').value=s;dias();prevs()}
+function sw(n){setF(iso(add(mon(fi($('fecha').value)),7*n)))}
+// al abrir: mañana si ya es por la tarde (los pedidos llegan de noche); el domingo pasa a la semana siguiente
+function iniFecha(){const n=new Date();let d=new Date(n.getFullYear(),n.getMonth(),n.getDate(),12);if(n.getHours()>=15)d=add(d,1);if(d.getDay()==0)d=add(d,1);setF(iso(d))}
+function guardar(i){const d=$('fecha').value;if(!d){alert('Elige el día');return}
+ const s=$('st'+i),t=$('ta'+i).value.trim();s.style.display='';
+ if(!t){s.textContent='No hay nada que guardar.';return}
+ const{res,bad,notes}=parse(t,d,i),ds=Object.keys(res).sort(),msg=[];
+ if(!ds.length){s.textContent='⚠️ '+D.clients[i]+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):'');return}
+ msg.push('✅ '+D.clients[i]);
+ ds.forEach(k=>{const o=res[k];D.days[k]=D.days[k]||{};D.days[k][i]=o;D.del=D.del.filter(x=>x!==k+'|'+i);const v=val(o);for(const a in o)if(!(a in D.prices))D.prices[a]=null;
+  msg.push('   '+dl(k)+': '+lista(o)+' = '+eur(v.t)+(v.sp.length?'\n      ⚠️ sin precio: '+v.sp.join(', '):''))});
+ notes.forEach(x=>msg.push('   '+x));
+ if(bad.length)msg.push('   ⚠️ no entendido: '+bad.join(' | '));
+ $('ta'+i).value='';save();prevs();dias();s.textContent=msg.join('\n');drive()}
 
 function rendS(){T=[];const m=mon(fi($('sd').value||iso(new Date())));const days=[...Array(7)].map((_,k)=>iso(add(m,k)));
  $('semana').innerHTML=D.clients.map((n,i)=>{const c=cuenta(i,days);
@@ -252,8 +280,42 @@ function rendM(){T=[];const v=$('mes').value||iso(new Date()).slice(0,7);const[y
   const txt=n+' — '+nom+'\n'+(l.length?l.join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL DEL MES: '+eur(c.t):'Sin pedidos');
   return '<div class="card">'+bloque('<h2>'+esc(n)+'</h2><div class="tot">Total del mes: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+'</div>'}).join('')}
 
-function rendA(){$('cl').innerHTML=D.clients.map((n,i)=>`<input value="${esc(n)}" onchange="D.clients[${i}]=this.value||'Cliente ${i+1}';save();cuadros();auto()" style="margin-bottom:6px">`).join('');
+function rendA(){$('cacc').value=CFG.acc;$('ccid').value=CFG.cid;$('cl').innerHTML=D.clients.map((n,i)=>`<input value="${esc(n)}" onchange="D.clients[${i}]=this.value||'Cliente ${i+1}';save();cuadros();auto()" style="margin-bottom:6px">`).join('');
  $('pr').innerHTML=Object.keys(D.prices).map(a=>`<div class="row"><span style="flex:1">${esc(a)}</span><input type="number" step="0.01" value="${D.prices[a]??''}" placeholder="sin precio" data-a="${esc(a)}" onchange="setP(this.dataset.a,this.value)" style="width:90px"><button onclick="delP(this.dataset.a)" data-a="${esc(a)}">✕</button></div>`).join('')}
+
+// ---- Modificar pedidos de un día ----
+let E={};
+function edD(n){if(!$('ed').value)return;$('ed').value=iso(add(fi($('ed').value),n));rendE()}
+function rendE(){const d=$('ed').value;E={};if(!d){$('edl').innerHTML='';$('edt').textContent='';return}
+ D.clients.forEach((n,i)=>E[i]={...((D.days[d]||{})[i]||{})});pintE()}
+function pintE(){const d=$('ed').value;if(!d)return;
+ $('edt').textContent=cap(dl(d));
+ $('panes').innerHTML=Object.keys(D.prices).map(a=>'<option value="'+esc(a)+'">').join('');
+ $('edl').innerHTML=D.clients.map((n,i)=>{const o=E[i],ex=!!(D.days[d]||{})[i],v=val(o);
+  const filas=Object.keys(o).map(a=>`<div class="row"><span style="flex:1">${esc(a)}</span><input type="number" min="0" step="1" value="${o[a]}" data-i="${i}" data-a="${esc(a)}" onchange="edQ(this)" style="width:80px"><button class="x" data-i="${i}" data-a="${esc(a)}" onclick="edRm(this)">✕</button></div>`).join('');
+  return `<div class="card ed"><h2>${esc(n)}</h2>${Object.keys(o).length?'':'<p class="mu">Sin pedido este día. Añade panes abajo para crearlo.</p>'}${filas}
+<div class="row"><input id="ea${i}" list="panes" placeholder="Añadir pan" style="flex:1"><input id="eq${i}" type="number" min="1" value="1" style="width:70px"><button onclick="edAdd(${i})">+</button></div>
+<div class="tot">${eur(v.t)}</div>${v.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(v.sp.join(', '))+'</p>':''}
+<button class="pri" onclick="edSave(${i})">💾 Guardar cambios de ${esc(n)}</button>
+${ex?`<button class="pri" style="background:#3a1a17;color:#f2a39c" onclick="edDel(${i})">🗑️ Borrar este día de ${esc(n)}</button>`:''}
+<pre id="es${i}" style="display:none"></pre></div>`}).join('')}
+function edQ(el){const i=+el.dataset.i,a=el.dataset.a,v=parseFloat(el.value);if(v>0)E[i][a]=v;else delete E[i][a];pintE()}
+function edRm(el){delete E[+el.dataset.i][el.dataset.a];pintE()}
+function edAdd(i){const t=$('ea'+i).value.trim(),q=parseFloat($('eq'+i).value)||1;if(!t)return;
+ const r=match(t),k=r?r.k:cap(t);E[i][k]=(E[i][k]||0)+q;pintE()}
+function edSave(i){const d=$('ed').value;if(!d)return;const o={};for(const a in E[i])if(E[i][a]>0)o[a]=E[i][a];
+ if(!Object.keys(o).length){alert('El pedido está vacío. Si quieres quitar el día, usa «Borrar este día».');return}
+ D.days[d]=D.days[d]||{};D.days[d][i]=o;D.del=D.del.filter(x=>x!==d+'|'+i);
+ for(const a in o)if(!(a in D.prices))D.prices[a]=null;
+ save();dias();prevs();pintE();
+ const s=$('es'+i);s.style.display='';s.textContent='✅ Guardado '+dl(d)+': '+lista(o)+' = '+eur(val(o).t);drive()}
+function edDel(i){const d=$('ed').value;if(!d||!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;
+ if(D.days[d]){delete D.days[d][i];if(!Object.keys(D.days[d]).length)delete D.days[d]}
+ D.del.push(d+'|'+i);save();dias();prevs();rendE();drive()}
+function addC(){const n=$('nc').value.trim();if(!n)return;
+ if(D.clients.some(c=>na(c)===na(n))){alert('Ya existe un cliente con ese nombre');return}
+ D.clients.push(n);save();$('nc').value='';cuadros();dias();rendA();drive()}
+function cfgSave(){CFG={cid:$('ccid').value.trim()||CFG0.cid,acc:$('cacc').value.trim()};localStorage.setItem('cuentasPanCfg',JSON.stringify(CFG));tc=null;localStorage.removeItem(TK);say('Cuenta guardada. Pulsa Sincronizar para entrar con ella.')}
 function addP(){const a=$('na').value.trim(),p=parseFloat($('np').value);if(!a||isNaN(p))return;D.prices[a.charAt(0).toUpperCase()+a.slice(1)]=p;save();auto();$('na').value='';$('np').value='';rendA()}
 function delP(a){delete D.prices[a];save();rendA();auto()}
 function setP(a,v){D.prices[a]=v===''?null:(parseFloat(v)||0);save();auto()}
@@ -262,16 +324,18 @@ function imp(f){const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.
 
 
 // ---- Copia en Drive (archivo propio, no toca el del obrador) ----
-const CID="956346540527-sn0ah5rc04km64se7bfhbfg5jtf46nir.apps.googleusercontent.com",FN='Copia seguridad Cuentas Pan.json',TK='cuentasPanToken';
+const CFG0={cid:"956346540527-sn0ah5rc04km64se7bfhbfg5jtf46nir.apps.googleusercontent.com",acc:'cristodemedinacelli@gmail.com'};
+let CFG={...CFG0};try{CFG={...CFG0,...JSON.parse(localStorage.getItem('cuentasPanCfg')||'{}')}}catch(e){}
+const FN='Copia seguridad Cuentas Pan.json',TK='cuentasPanToken';
 let tc=null,rej=null;
 const say=t=>document.querySelectorAll('.dr').forEach(e=>e.textContent=t);
 const H=t=>({Authorization:'Bearer '+t});
 function tok(){return new Promise((ok,ko)=>{rej=ko;
  try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)return ok(g.t)}catch(e){}
  if(!window.google||!google.accounts)return ko('sin conexión con Google');
- tc=tc||google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.file',callback:()=>{},error_callback:()=>rej&&rej('no se pudo iniciar sesión con Google')});
+ tc=tc||google.accounts.oauth2.initTokenClient({client_id:CFG.cid,scope:'https://www.googleapis.com/auth/drive.file',callback:()=>{},error_callback:()=>rej&&rej('no se pudo iniciar sesión con Google')});
  tc.callback=r=>{if(r.error)return ko('no se pudo iniciar sesión con Google');localStorage.setItem(TK,JSON.stringify({t:r.access_token,ex:Date.now()+(+r.expires_in||3600)*1000}));ok(r.access_token)};
- tc.requestAccessToken({prompt:''})})}
+ tc.requestAccessToken(CFG.acc?{prompt:'',hint:CFG.acc}:{prompt:''})})}
 async function buscar(t){const r=await fetch('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("name = '"+FN+"' and trashed = false")+'&fields=files(id)',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return(await r.json()).files[0]||null}
 async function bajar(t,id){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return r.json()}
 async function subir(t,id,obj){const j=JSON.stringify(obj),ct='application/json; charset=UTF-8';let r;
@@ -284,12 +348,14 @@ function fus(rem){const days={};
  for(const d in D.days)days[d]={...(days[d]||{}),...D.days[d]};
  for(const d in days)if(!Object.keys(days[d]).length)delete days[d];
  return days}
-async function drive(){say('☁️ Conectando con Drive...');
+let dg=false,dq=false;
+async function drive(){if(dg){dq=true;return}dg=true;try{await driveRun()}finally{dg=false;if(dq){dq=false;drive()}}}
+async function driveRun(){say('☁️ Conectando con Drive...');
  try{const t=await tok(),f=await buscar(t),rem=f?await bajar(t,f.id):{},antes=D.clients.join();
   const nuevo=!Object.keys(D.days).length;
   D.days=fus(rem);
   if((nuevo||!Object.keys(D.prices).length)&&rem.prices&&Object.keys(rem.prices).length)D.prices=rem.prices;
-  if(antes=='Jose,Mariló'&&rem.clients)D.clients=rem.clients;
+  if(rem.clients&&(antes=='Jose,Mariló'||rem.clients.length>D.clients.length))D.clients=rem.clients;
   save();
   await subir(t,f&&f.id,{app:'cuentas-pan',fecha:new Date().toISOString(),clients:D.clients,prices:D.prices,days:D.days});
   D.del=[];save();if(D.clients.join()!=antes)cuadros();
@@ -297,6 +363,6 @@ async function drive(){say('☁️ Conectando con Drive...');
  }catch(e){say('⚠️ No se ha subido a Drive ('+((e&&e.message)||e)+'). Está guardado en el móvil.')}}
 function auto(){try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)drive()}catch(e){}}
 
-$('fecha').value=iso(new Date());$('sd').value=iso(new Date());$('mes').value=iso(new Date()).slice(0,7);
+iniFecha();$('sd').value=iso(new Date());$('mes').value=iso(new Date()).slice(0,7);
 cuadros();show(0);
 </script></body></html>
