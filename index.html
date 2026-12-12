@@ -50,7 +50,7 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 <div class="wk"><button onclick="sw(-1)">◀</button><label id="sem" style="flex:1;text-align:center"></label><button onclick="sw(1)">▶</button></div>
 <div class="dias" id="dias"></div>
 <div id="cuadros"></div>
-<p class="mu dr" style="margin-top:10px"></p></div></div>
+<p class="mu dr" style="margin-top:10px"></p></div><div id="wa"></div></div>
 
 <div id="t1" style="display:none"><div class="card"><label>Cualquier día de la semana</label><input type="date" id="sd" onchange="rendS()"></div><div id="semana"></div></div>
 
@@ -63,8 +63,9 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 <div id="t4" style="display:none">
 <div class="card"><h2>Clientes</h2><div id="cl"></div>
 <div class="row" style="margin-top:10px"><input id="nc" placeholder="Nombre del nuevo cliente"><button onclick="addC()">+ Añadir</button></div></div>
-<div class="card"><h2>Panes y precios</h2><p class="mu" style="margin-bottom:8px">Cada pan nuevo aparece aquí solo al guardar un pedido: ponle su precio. También puedes añadirlos a mano.</p><div id="pr"></div>
+<div class="card"><h2>Panes y precios</h2><p class="mu" style="margin-bottom:8px">Si en un pedido aparece un pan que no está en la lista, la app te avisa y te pregunta cuál es antes de guardar. Aquí puedes añadir panes nuevos y ponerles precio.</p><div id="pr"></div>
 <div class="row"><input id="na" placeholder="Artículo"><input id="np" type="number" step="0.01" placeholder="€" style="width:90px"><button onclick="addP()">+</button></div></div>
+<div class="card"><h2>🧠 Palabras aprendidas</h2><p class="mu" style="margin-bottom:8px">Cuando corriges una palabra en el aviso, la app lo recuerda y la próxima vez ya no pregunta. Si te equivocaste, bórrala aquí.</p><div id="al"></div></div>
 <div class="card"><h2>👤 Cuenta de Google</h2><p class="mu" style="margin-bottom:8px">Cuenta donde se guarda la copia en Drive.</p><label>Correo</label><input id="cacc" type="email" autocapitalize="none"><label style="display:block;margin-top:8px">ID de cliente de Google (avanzado)</label><input id="ccid" autocapitalize="none"><button class="pri" onclick="cfgSave()">Guardar cuenta</button></div>
 <div class="card"><h2>☁️ Copia en Drive</h2><p class="mu" style="margin-bottom:8px">Se sube sola al guardar un día, en el archivo «Copia seguridad Cuentas Pan.json» (distinto del del obrador). Si cambias de móvil o se borran los datos, pulsa Sincronizar y se recupera todo.</p><button class="pri" style="margin-top:0" onclick="drive()">☁️ Sincronizar ahora</button><p class="mu dr" style="margin-top:8px"></p></div>
 <div class="card"><h2>Copia en archivo</h2><p class="mu" style="margin-bottom:8px">Los datos se guardan en este móvil. Descarga una copia de vez en cuando.</p>
@@ -74,8 +75,9 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 <script>
 const K='cuentasPan',$=id=>document.getElementById(id);
 let D=JSON.parse(localStorage.getItem(K)||'null')||{clients:['Jose','Mariló'],prices:{},days:{},del:[]};
-let T=[];D.del=D.del||[];if(D.clients.join()=='Cliente 1,Cliente 2')D.clients=['Jose','Mariló'];
+let T=[];D.del=D.del||[];D.alias=D.alias||{};D.gone=D.gone||{};if(D.clients.join()=='Cliente 1,Cliente 2')D.clients=['Jose','Mariló'];
 if(!Object.keys(D.days).length&&JSON.stringify(D.prices)==='{"Vienas":0.6,"Vienecillas":0.55,"Molletes":0.5,"Pitufos":0.45,"Integrales":0.45,"Cañas":1.3,"Bolilla":0.35}')D.prices={};
+const AC=()=>D.clients.map((n,i)=>({n,i})).filter(c=>!D.gone[c.i]);
 const save=()=>localStorage.setItem(K,JSON.stringify(D));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const na=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -130,7 +132,7 @@ function match(txt){
  let w='';
  if(emp.length)w='también podría ser '+emp.slice(0,2).map(x=>x.k).join(' o ');
  else if(t.un>0)w='he supuesto este, revísalo';
- return{k:t.k,w}}
+ return{k:t.k,w,alts:[t.k,...emp.map(x=>x.k)]}}
 const NUM={uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100};
 const TENS='treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa',UNI='uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve';
 // pasa "diez vienas y cinco pitufos" (dictado) a "10 vienas y 5 pitufos"
@@ -149,13 +151,20 @@ const RM=/\b(lo mismo(?:ito)?|mismo pedido|igual que|idem|lo de (?:siempre|ayer|
 const VB=/^(anade(?:le|me)?|ponle|mas|suma(?:le)?|agrega(?:le)?|quita(?:le|me)?|sin|menos|resta(?:le)?|elimina)\b/;
 const EMO=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+let ANS=new Map(),DB=new Map(),DRY=0;
+const dud=(k,o)=>{if(!DRY&&!DB.has(k))DB.set(k,{...o,key:k})};
 function item(p){
  p=p.replace(EMO,'').replace(new RegExp(IGN.source+'[\\s!¡.,]*','gi'),' ').replace(/[.!¡?¿:]+/g,' ').replace(/\s+/g,' ').trim();
  if(!p)return null;
  const m=p.match(/^(?:(\d+)|(una?)(?=\s))\s*(?:de\s+)?(.+)$/i);
- const q=m?(m[1]?+m[1]:1):1,n=m?m[3].trim():p,r=match(n);
- if(!m&&!r)return{bad:p};
- return r?[r.k,q,r.w,n]:[cap(n),q,'',n]}
+ const q=m?(m[1]?+m[1]:1):1,n=m?m[3].trim():p,r=match(n),key=na(n);
+ if(ANS.has(key)){const a=ANS.get(key);return a===''?{ign:1}:[a,q,'',n]}
+ const al=Object.prototype.hasOwnProperty.call(D.alias,key)?D.alias[key]:null;
+ if((!r||r.w)&&al&&(al in D.prices))return[al,q,'',n];
+ if(!m&&!r){dud(key,{t:p,kind:'b'});return{bad:p}}
+ if(!r){dud(key,{t:n,kind:'x'});return[cap(n),q,'',n,1]}
+ if(r.w)dud(key,{t:n,kind:'a',guess:r.k,alts:r.alts});
+ return[r.k,q,r.w,n]}
 // aplica "añade / quita" sobre un pedido base
 function modif(base,rest,bad,notes){let mode=1;
  rest.split(/[,;]|\s\+\s|\s+y\s+(?=\d|una?\s|anad|pon|quit|sin\b|menos|mas\b)/).forEach(seg=>{
@@ -164,7 +173,7 @@ function modif(base,rest,bad,notes){let mode=1;
   if(v=seg.match(/^(?:anade(?:le|me)?|ponle|ponme|pon|mas|suma(?:le)?|agrega(?:le)?)\s+(.*)$/)){mode=1;seg=v[1]}
   else if(v=seg.match(/^(?:quita(?:le|me)?|sin|menos|resta(?:le)?|elimina)\s+(.*)$/)){mode=-1;seg=v[1]}
   if(mode<0&&!/^(\d|una?\s)/.test(seg)){const mt=match(seg);if(mt){delete base[mt.k];return}}
-  const r=item(seg);if(!r)return;if(r.bad){bad.push(r.bad);return}
+  DRY=mode<0?1:0;const r=item(seg);DRY=0;if(!r||r.ign)return;if(r.bad){bad.push(r.bad);return}
   if(r[2])notes.push('⚠️ «'+r[3]+'» → '+r[0]+' ('+r[2]+')');
   const nv=(base[r[0]]||0)+mode*r[1];if(nv>0)base[r[0]]=nv;else delete base[r[0]]})}
 function refDay(s,cur){
@@ -174,7 +183,7 @@ function refDay(s,cur){
  if(m){const w=DIAS.indexOf(m[1]);let x=add(fi(cur),-1);while(x.getDay()!=w)x=add(x,-1);return iso(x)}
  return null}
 // txt = WhatsApp pegado; d0 = día elegido; ci = cliente. Devuelve pedidos por día.
-function parse(txt,d0,ci){const res={},bad=[],notes=[];let cur=d0;
+function parse(txt,d0,ci){const res={},bad=[],notes=[];let cur=d0;DB=new Map();
  const get=k=>res[k]||(D.days[k]||{})[ci];
  const prev=c=>{let b=null;for(const k of new Set([...Object.keys(D.days),...Object.keys(res)]))if(k<c&&get(k)&&Object.keys(get(k)).length&&(!b||k>b))b=k;return b};
  function line(s){
@@ -193,14 +202,14 @@ function parse(txt,d0,ci){const res={},bad=[],notes=[];let cur=d0;
   if(VB.test(s2)){
    const bs=res[cur]||{};modif(bs,s2,bad,notes);if(Object.keys(bs).length)res[cur]=bs;else delete res[cur];return}
   s.split(/[,;]|\sy\s(?=\d)|\s\+\s|(?<!\bde)(?<!\bbolsas?)\s+(?=\d+\s*[a-z])/i).forEach(p0=>{
-   const ys=p0.split(/\s+y\s+/i),parts=(ys.length>1&&ys.every(x=>{const z=item(x);return z&&!z.bad}))?ys:[p0];
-   parts.forEach(p=>{const r=item(p);if(!r)return;if(r.bad){bad.push(r.bad);return}
+   const ys=p0.split(/\s+y\s+/i),parts=(ys.length>1&&ys.every(x=>{DRY=1;const z=item(x);DRY=0;return z&&!z.bad}))?ys:[p0];
+   parts.forEach(p=>{const r=item(p);if(!r||r.ign)return;if(r.bad){bad.push(r.bad);return}
     if(r[2])notes.push('⚠️ «'+r[3]+'» → '+r[0]+' ('+r[2]+')');
     const o=res[cur]=res[cur]||{};o[r[0]]=(o[r[0]]||0)+r[1]})})}
  txt.split('\n').forEach(l=>{
   l=l.replace(/^\[?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s+[\d:.]+(\s?[ap]\.?\s?m\.?)?\]?\s*-?\s*[^:]*:\s*/i,'');
   line(nums(l))});
- return{res,bad,notes}}
+ return{res,bad,notes,dudas:[...DB.values()]}}
 const val=o=>{let t=0,sp=[];for(const a in o){const p=D.prices[a];if(p==null)sp.push(a);else t+=r2(o[a]*p)}return{t:r2(t),sp}};
 const lista=o=>Object.entries(o).map(([a,q])=>q+' '+a).join(', ');
 
@@ -215,7 +224,7 @@ function bloque(h,txt){T.push(txt);return h+'<pre>'+esc(txt)+'</pre><button oncl
 function show(n){for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
  if(n==1)rendS();if(n==2)rendM();if(n==3){$('ed').value=$('fecha').value;rendE()}if(n==4)rendA()}
 
-function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=D.clients.map((n,i)=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('')}
+function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=AC().map(({n,i})=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('')}
 async function pg(i){try{const t=await navigator.clipboard.readText();const e=$('ta'+i);e.value=(e.value?e.value+'\n':'')+t}catch(e){alert('Mantén pulsado el cuadro y elige Pegar')}}
 // ---- Dictado por voz (micrófono de cada cliente) ----
 let rec=null,recI=-1,recOn=false;
@@ -233,16 +242,23 @@ function mic(i){
  go()}
 // ---- Pedido anterior encima de cada cuadro ----
 function prevs(){const f=$('fecha').value;if(!f)return;
- D.clients.forEach((n,i)=>{const e=$('pv'+i);if(!e)return;
+ AC().forEach(({n,i})=>{const e=$('pv'+i);if(!e)return;
   let k=null;for(const d in D.days)if(d<f&&D.days[d][i]&&(!k||d>k))k=d;
   const hoy=(D.days[f]||{})[i];
   let t=k?'Pedido anterior ('+dl(k)+'): '+lista(D.days[k][i])+' = '+eur(val(D.days[k][i]).t)+'\n👆 toca para escribir «lo mismo»':'Sin pedido anterior guardado';
   if(hoy)t='✅ Ya guardado este día: '+lista(hoy)+' = '+eur(val(hoy).t)+'\n'+t;
-  e.style.whiteSpace='pre-line';e.textContent=t})}
+  e.style.whiteSpace='pre-line';e.textContent=t});wa()}
+let WA='';
+function wa(){const f=$('fecha').value,e=$('wa');if(!f||!e)return;
+ const L=AC().map(({n,i})=>({n,o:(D.days[f]||{})[i]})).filter(x=>x.o&&Object.keys(x.o).length);
+ if(!L.length){WA='';e.innerHTML='';return}
+ WA='Pedido '+dl(f)+'\n\n'+L.map(x=>'*'+x.n+'*\n'+Object.entries(x.o).map(([a,q])=>q+' '+a).join('\n')).join('\n\n');
+ e.innerHTML='<div class="card"><h2>📲 Para el grupo de WhatsApp</h2><pre>'+esc(WA)+'</pre><button class="pri" style="margin-top:0" onclick="cpWA()">📋 Copiar para WhatsApp</button></div>'}
+function cpWA(){navigator.clipboard.writeText(WA).then(()=>alert('Copiado'),()=>alert('No se pudo copiar'))}
 function repite(i){const e=$('ta'+i);if(!e.value.trim())e.value='lo mismo'}
 const DN=['Lun','Mar','Mié','Jue','Vie','Sáb'];
 function dias(){const f=$('fecha').value;if(!f)return;const m=mon(fi(f));
- $('dias').innerHTML=DN.map((x,k)=>{const d=iso(add(m,k)),pts=D.clients.map((_,i)=>(D.days[d]||{})[i]?'●':'○').join('');
+ $('dias').innerHTML=DN.map((x,k)=>{const d=iso(add(m,k)),pts=AC().map(({i})=>(D.days[d]||{})[i]?'●':'○').join('');
   return '<button class="'+(d==f?'on':'')+'" onclick="setF(\''+d+'\')">'+x+'<br><b style="font-size:1.1rem">'+fi(d).getDate()+'</b><small>'+pts+'</small></button>'}).join('');
  $('sem').textContent='Semana del '+dm(iso(m))+' al '+dm(iso(add(m,5)))}
 function setF(s){$('fecha').value=s;dias();prevs()}
@@ -252,17 +268,53 @@ function iniFecha(){const n=new Date();let d=new Date(n.getFullYear(),n.getMonth
 function guardar(i){const d=$('fecha').value;if(!d){alert('Elige el día');return}
  const s=$('st'+i),t=$('ta'+i).value.trim();s.style.display='';
  if(!t){s.textContent='No hay nada que guardar.';return}
- const{res,bad,notes}=parse(t,d,i),ds=Object.keys(res).sort(),msg=[];
- if(!ds.length){s.textContent='⚠️ '+D.clients[i]+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):'');return}
+ ANS=new Map();const p1=parse(t,d,i);
+ if(p1.dudas.length){corrige(p1.dudas).then(m=>{
+   if(!m){s.textContent='⏸️ No se ha guardado nada. Corrige el texto y vuelve a pulsar Guardar.';return}
+   ANS=m;const p2=parse(t,d,i);ANS=new Map();
+   p1.dudas.forEach(u=>{const v=m.get(u.key);if(u.kind!=='b'&&v&&(v in D.prices))D.alias[u.key]=v});save();
+   listo(i,p2)});return}
+ listo(i,p1)}
+function listo(i,p){const{res,bad,notes}=p,s=$('st'+i);
+ if(!Object.keys(res).length){s.textContent='⚠️ '+D.clients[i]+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):'');return}
+ fin(i,res,bad,notes)}
+function fin(i,res,bad,notes){const s=$('st'+i),ds=Object.keys(res).sort(),msg=[];
  msg.push('✅ '+D.clients[i]);
  ds.forEach(k=>{const o=res[k];D.days[k]=D.days[k]||{};D.days[k][i]=o;D.del=D.del.filter(x=>x!==k+'|'+i);const v=val(o);for(const a in o)if(!(a in D.prices))D.prices[a]=null;
   msg.push('   '+dl(k)+': '+lista(o)+' = '+eur(v.t)+(v.sp.length?'\n      ⚠️ sin precio: '+v.sp.join(', '):''))});
  notes.forEach(x=>msg.push('   '+x));
  if(bad.length)msg.push('   ⚠️ no entendido: '+bad.join(' | '));
- $('ta'+i).value='';save();prevs();dias();s.textContent=msg.join('\n');drive()}
+ $('ta'+i).value='';save();prevs();dias();s.style.display='';s.textContent=msg.join('\n');drive()}
+// parecido de una palabra con la lista de panes (para sugerir)
+function sugiere(u){const a=na(u).replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim(),qs=tk(u),r=(x,y)=>lev(x,y)/Math.max(x.length,y.length,1);
+ return Object.keys(D.prices).map(k=>{let sc=r(a,na(k));
+  for(const w of qs)for(const x of tk(k))sc=Math.min(sc,r(w,x));
+  return{k,sc}}).filter(x=>x.sc<=.5).sort((x,y)=>x.sc-y.sc).slice(0,4).map(x=>x.k)}
+// aviso en mitad de la pantalla cuando no entiende algo o no está seguro
+function corrige(dudas){return new Promise(ok=>{const map=new Map();let n=0;
+ const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99';
+ document.body.appendChild(ov);
+ const cierra=r=>{ov.remove();ok(r)};
+ const paso=()=>{if(n>=dudas.length)return cierra(map);
+  const u=dudas[n],ops=[];let tit,txt;
+  if(u.kind==='a'){tit='🤔 No estoy seguro';txt='«'+u.t+'» ¿es «'+u.guess+'»? Elige el correcto:';[u.guess,...u.alts,...sugiere(u.t)].forEach(a=>{if(!ops.includes(a))ops.push(a)})}
+  else if(u.kind==='b'){tit='⚠️ No he entendido esto';txt='«'+u.t+'» no tiene cantidad ni un pan que conozca. Si eliges un pan se pondrá 1 unidad.';ops.push(...sugiere(u.t))}
+  else{tit='⚠️ No he entendido esta palabra';txt='«'+u.t+'» no está en la lista de panes. ¿Cuál es?';ops.push(...sugiere(u.t))}
+  ov.innerHTML='<div class="card" style="width:100%;max-width:420px;margin:0;max-height:90vh;overflow:auto"><h2>'+tit+' ('+(n+1)+'/'+dudas.length+')</h2><p style="margin:6px 0">'+esc(txt)+'</p>'
+  +ops.slice(0,4).map(a=>'<button class="pri" data-a="'+esc(a)+'">'+esc(a)+'</button>').join('')
+  +'<select id="cz" style="margin-top:8px"><option value="">Otro de la lista...</option>'+Object.keys(D.prices).map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join('')+'</select>'
+  +(u.kind==='x'?'<button class="pri" id="cznew">➕ Es un pan nuevo, añadirlo</button>':'')
+  +'<button class="pri" style="background:#2a3247;color:var(--tx)" id="czign">Ignorarlo (no apuntarlo)</button><button class="pri" style="background:#2a3247;color:var(--tx)" id="czno">Cancelar y corregir el texto</button></div>';
+  const el=(a)=>{map.set(u.key,a);n++;paso()};
+  ov.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>el(b.dataset.a));
+  $('cz').onchange=function(){if(this.value)el(this.value)};
+  if($('cznew'))$('cznew').onclick=()=>el(cap(u.t));
+  $('czign').onclick=()=>el('');
+  $('czno').onclick=()=>cierra(null)};
+ paso()})}
 
 function rendS(){T=[];const m=mon(fi($('sd').value||iso(new Date())));const days=[...Array(7)].map((_,k)=>iso(add(m,k)));
- $('semana').innerHTML=D.clients.map((n,i)=>{const c=cuenta(i,days);
+ $('semana').innerHTML=AC().map(({n,i})=>{const c=cuenta(i,days);
   const head=n+' — semana '+dm(days[0])+' al '+dm(days[6]);
   const txt=head+'\n'+(c.rows.length?c.rows.map(r=>dl(r.d)+': '+r.txt+' = '+eur(r.t)).join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL SEMANA: '+eur(c.t):'Sin pedidos');
   const filas=c.rows.map(r=>`<div class="dia"><span>${esc(dl(r.d))}: ${esc(r.txt)}<br><b>${eur(r.t)}</b></span><button onclick="del('${r.d}',${i})">✕</button></div>`).join('');
@@ -272,7 +324,7 @@ function del(d,i){if(!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;
 function rendM(){T=[];const v=$('mes').value||iso(new Date()).slice(0,7);const[y,mo]=v.split('-').map(Number);
  const ini=new Date(y,mo-1,1,12),fin=new Date(y,mo,0,12);
  const nom=ini.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
- $('mesv').innerHTML=D.clients.map((n,i)=>{let ac=0,all=[],l=[],h='';
+ $('mesv').innerHTML=AC().map(({n,i})=>{let ac=0,all=[],l=[],h='';
   for(let w=mon(ini);w<=fin;w=add(w,7)){const ds=[];for(let k=0;k<7;k++){const x=add(w,k);if(x>=ini&&x<=fin)ds.push(iso(x))}
    const c=cuenta(i,ds);all.push(...ds);if(!c.rows.length)continue;ac=r2(ac+c.t);
    const e='Semana '+dm(ds[0])+' al '+dm(ds[ds.length-1])+': '+eur(c.t)+'  → acumulado '+eur(ac);l.push(e)}
@@ -280,18 +332,20 @@ function rendM(){T=[];const v=$('mes').value||iso(new Date()).slice(0,7);const[y
   const txt=n+' — '+nom+'\n'+(l.length?l.join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL DEL MES: '+eur(c.t):'Sin pedidos');
   return '<div class="card">'+bloque('<h2>'+esc(n)+'</h2><div class="tot">Total del mes: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+'</div>'}).join('')}
 
-function rendA(){$('cacc').value=CFG.acc;$('ccid').value=CFG.cid;$('cl').innerHTML=D.clients.map((n,i)=>`<input value="${esc(n)}" onchange="D.clients[${i}]=this.value||'Cliente ${i+1}';save();cuadros();auto()" style="margin-bottom:6px">`).join('');
+function rendAl(){const k=Object.keys(D.alias).filter(x=>D.alias[x]);$('al').innerHTML=k.length?k.map(x=>`<div class="row"><span style="flex:1">${esc(x)} → <b>${esc(D.alias[x])}</b></span><button data-k="${esc(x)}" onclick="delA(this.dataset.k)" style="min-height:36px;background:#3a1a17;color:#f2a39c;flex:none">✕</button></div>`).join(''):'<p class="mu">Todavía no ha aprendido nada.</p>'}
+function delA(k){D.alias[k]=null;save();rendAl();auto()}
+function rendA(){rendAl();$('cacc').value=CFG.acc;$('ccid').value=CFG.cid;$('cl').innerHTML=AC().map(({n,i})=>`<div class="row"><input value="${esc(n)}" onchange="D.clients[${i}]=this.value||'Cliente ${i+1}';save();cuadros();auto()"><button onclick="delC(${i})" style="min-height:46px;background:#3a1a17;color:#f2a39c;flex:none">✕</button></div>`).join('');
  $('pr').innerHTML=Object.keys(D.prices).map(a=>`<div class="row"><span style="flex:1">${esc(a)}</span><input type="number" step="0.01" value="${D.prices[a]??''}" placeholder="sin precio" data-a="${esc(a)}" onchange="setP(this.dataset.a,this.value)" style="width:90px"><button onclick="delP(this.dataset.a)" data-a="${esc(a)}">✕</button></div>`).join('')}
 
 // ---- Modificar pedidos de un día ----
 let E={};
 function edD(n){if(!$('ed').value)return;$('ed').value=iso(add(fi($('ed').value),n));rendE()}
 function rendE(){const d=$('ed').value;E={};if(!d){$('edl').innerHTML='';$('edt').textContent='';return}
- D.clients.forEach((n,i)=>E[i]={...((D.days[d]||{})[i]||{})});pintE()}
+ AC().forEach(({n,i})=>E[i]={...((D.days[d]||{})[i]||{})});pintE()}
 function pintE(){const d=$('ed').value;if(!d)return;
  $('edt').textContent=cap(dl(d));
  $('panes').innerHTML=Object.keys(D.prices).map(a=>'<option value="'+esc(a)+'">').join('');
- $('edl').innerHTML=D.clients.map((n,i)=>{const o=E[i],ex=!!(D.days[d]||{})[i],v=val(o);
+ $('edl').innerHTML=AC().map(({n,i})=>{const o=E[i],ex=!!(D.days[d]||{})[i],v=val(o);
   const filas=Object.keys(o).map(a=>`<div class="row"><span style="flex:1">${esc(a)}</span><input type="number" min="0" step="1" value="${o[a]}" data-i="${i}" data-a="${esc(a)}" onchange="edQ(this)" style="width:80px"><button class="x" data-i="${i}" data-a="${esc(a)}" onclick="edRm(this)">✕</button></div>`).join('');
   return `<div class="card ed"><h2>${esc(n)}</h2>${Object.keys(o).length?'':'<p class="mu">Sin pedido este día. Añade panes abajo para crearlo.</p>'}${filas}
 <div class="row"><input id="ea${i}" list="panes" placeholder="Añadir pan" style="flex:1"><input id="eq${i}" type="number" min="1" value="1" style="width:70px"><button onclick="edAdd(${i})">+</button></div>
@@ -302,7 +356,10 @@ ${ex?`<button class="pri" style="background:#3a1a17;color:#f2a39c" onclick="edDe
 function edQ(el){const i=+el.dataset.i,a=el.dataset.a,v=parseFloat(el.value);if(v>0)E[i][a]=v;else delete E[i][a];pintE()}
 function edRm(el){delete E[+el.dataset.i][el.dataset.a];pintE()}
 function edAdd(i){const t=$('ea'+i).value.trim(),q=parseFloat($('eq'+i).value)||1;if(!t)return;
- const r=match(t),k=r?r.k:cap(t);E[i][k]=(E[i][k]||0)+q;pintE()}
+ const ex=Object.keys(D.prices).find(x=>na(x)===na(t)),r=ex?{k:ex}:match(t);
+ if(!r){alert('«'+t+'» no está en la lista de panes. Elige uno de los que salen al escribir, o añádelo antes en Ajustes.');return}
+ if(!ex&&r.w&&!confirm('¿Quieres decir «'+r.k+'»?'))return;
+ E[i][r.k]=(E[i][r.k]||0)+q;pintE()}
 function edSave(i){const d=$('ed').value;if(!d)return;const o={};for(const a in E[i])if(E[i][a]>0)o[a]=E[i][a];
  if(!Object.keys(o).length){alert('El pedido está vacío. Si quieres quitar el día, usa «Borrar este día».');return}
  D.days[d]=D.days[d]||{};D.days[d][i]=o;D.del=D.del.filter(x=>x!==d+'|'+i);
@@ -312,15 +369,19 @@ function edSave(i){const d=$('ed').value;if(!d)return;const o={};for(const a in 
 function edDel(i){const d=$('ed').value;if(!d||!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;
  if(D.days[d]){delete D.days[d][i];if(!Object.keys(D.days[d]).length)delete D.days[d]}
  D.del.push(d+'|'+i);save();dias();prevs();rendE();drive()}
+function delC(i){const n=D.clients[i];let c=0;for(const d in D.days)if(D.days[d][i])c++;
+ if(!confirm('¿Seguro que quieres borrar a '+n+' para siempre?\n'+(c?'Se borrarán también sus '+c+' día(s) de pedidos guardados.':'No tiene pedidos guardados.')+'\nNo se puede deshacer.'))return;
+ for(const d in D.days){if(D.days[d][i]){delete D.days[d][i];D.del.push(d+'|'+i);if(!Object.keys(D.days[d]).length)delete D.days[d]}}
+ D.gone[i]=1;save();cuadros();dias();rendA();drive()}
 function addC(){const n=$('nc').value.trim();if(!n)return;
- if(D.clients.some(c=>na(c)===na(n))){alert('Ya existe un cliente con ese nombre');return}
+ if(AC().some(c=>na(c.n)===na(n))){alert('Ya existe un cliente con ese nombre');return}
  D.clients.push(n);save();$('nc').value='';cuadros();dias();rendA();drive()}
 function cfgSave(){CFG={cid:$('ccid').value.trim()||CFG0.cid,acc:$('cacc').value.trim()};localStorage.setItem('cuentasPanCfg',JSON.stringify(CFG));tc=null;localStorage.removeItem(TK);say('Cuenta guardada. Pulsa Sincronizar para entrar con ella.')}
 function addP(){const a=$('na').value.trim(),p=parseFloat($('np').value);if(!a||isNaN(p))return;D.prices[a.charAt(0).toUpperCase()+a.slice(1)]=p;save();auto();$('na').value='';$('np').value='';rendA()}
 function delP(a){delete D.prices[a];save();rendA();auto()}
 function setP(a,v){D.prices[a]=v===''?null:(parseFloat(v)||0);save();auto()}
 function exp(){const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cuentas-pan-'+iso(new Date())+'.json';a.click()}
-function imp(f){const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.days||!x.prices)throw 0;if(confirm('Se sustituirán los datos de este móvil por los de la copia. ¿Seguro?')){D=x;D.del=D.del||[];D.seed=1;save();cuadros();rendA()}}catch(e){alert('Archivo no válido')}};r.readAsText(f.files[0])}
+function imp(f){const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.days||!x.prices)throw 0;if(confirm('Se sustituirán los datos de este móvil por los de la copia. ¿Seguro?')){D=x;D.del=D.del||[];D.alias=D.alias||{};D.gone=D.gone||{};D.seed=1;save();cuadros();rendA()}}catch(e){alert('Archivo no válido')}};r.readAsText(f.files[0])}
 
 
 // ---- Copia en Drive (archivo propio, no toca el del obrador) ----
@@ -353,11 +414,11 @@ async function drive(){if(dg){dq=true;return}dg=true;try{await driveRun()}finall
 async function driveRun(){say('☁️ Conectando con Drive...');
  try{const t=await tok(),f=await buscar(t),rem=f?await bajar(t,f.id):{},antes=D.clients.join();
   const nuevo=!Object.keys(D.days).length;
-  D.days=fus(rem);
+  D.days=fus(rem);D.alias={...(rem.alias||{}),...D.alias};D.gone={...(rem.gone||{}),...D.gone};
   if((nuevo||!Object.keys(D.prices).length)&&rem.prices&&Object.keys(rem.prices).length)D.prices=rem.prices;
   if(rem.clients&&(antes=='Jose,Mariló'||rem.clients.length>D.clients.length))D.clients=rem.clients;
   save();
-  await subir(t,f&&f.id,{app:'cuentas-pan',fecha:new Date().toISOString(),clients:D.clients,prices:D.prices,days:D.days});
+  await subir(t,f&&f.id,{app:'cuentas-pan',fecha:new Date().toISOString(),clients:D.clients,prices:D.prices,alias:D.alias,gone:D.gone,days:D.days});
   D.del=[];save();if(D.clients.join()!=antes)cuadros();
   say('☁️ Copia guardada en Drive ('+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+')')
  }catch(e){say('⚠️ No se ha subido a Drive ('+((e&&e.message)||e)+'). Está guardado en el móvil.')}}
