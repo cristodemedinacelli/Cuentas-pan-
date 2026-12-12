@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuentas del pan</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#10141f;--card:#1a2032;--bd:#2e3548;--ac:#d4a24c;--tx:#eef0f4;--mu:#8b93a7}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--tx);padding:12px 12px 40px;max-width:600px;margin:0 auto}
+h1{font-size:1.15rem;color:var(--ac);text-align:center;margin-bottom:10px}
+h2{font-size:1rem;margin-bottom:6px}
+.tabs{display:flex;gap:4px;margin-bottom:12px}
+.tabs button{flex:1;background:var(--card);color:var(--mu);padding:0 4px}
+.tabs button.on{background:#2a3247;color:var(--tx)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+button{min-height:46px;padding:0 12px;border:0;border-radius:8px;font-weight:700;font-size:.92rem;background:#2a3247;color:var(--tx);cursor:pointer}
+.pri{background:var(--ac);color:#171308;width:100%;margin-top:8px}
+textarea,input,select{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:16px;color-scheme:dark}
+textarea{height:110px;margin:6px 0}
+button.rec{background:#a8322a;color:#fff}
+.pv{background:var(--bg);border:1px dashed var(--bd);border-radius:8px;padding:8px;line-height:1.4;cursor:pointer}
+label{font-size:.82rem;color:var(--mu);font-weight:600}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.mu{color:var(--mu);font-size:.8rem}
+pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px;margin:8px 0}
+.dia{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--bd);padding:6px 0;font-size:.88rem}
+.dia button{min-height:36px;background:#3a1a17;color:#f2a39c;flex:none}
+.tot{font-size:1.1rem;font-weight:800;color:var(--ac);margin-top:6px}
+</style></head><body>
+<h1>🍞 Cuentas del pan</h1>
+<div class="tabs">
+<button id="b0" onclick="show(0)">Pedido</button><button id="b1" onclick="show(1)">Semana</button>
+<button id="b2" onclick="show(2)">Mes</button><button id="b3" onclick="show(3)">Ajustes</button></div>
+
+<div id="t0">
+<div class="card"><label>Día del pedido</label><input type="date" id="fecha" onchange="prevs()">
+<div id="cuadros"></div>
+<button class="pri" onclick="guardar()">Guardar día</button>
+<pre id="st" style="display:none"></pre><p class="mu dr" style="margin-top:8px"></p></div></div>
+
+<div id="t1" style="display:none"><div class="card"><label>Cualquier día de la semana</label><input type="date" id="sd" onchange="rendS()"></div><div id="semana"></div></div>
+
+<div id="t2" style="display:none"><div class="card"><label>Mes</label><input type="month" id="mes" onchange="rendM()"></div><div id="mesv"></div></div>
+
+<div id="t3" style="display:none">
+<div class="card"><h2>Clientes</h2><div id="cl"></div></div>
+<div class="card"><h2>Panes y precios</h2><p class="mu" style="margin-bottom:8px">Cada pan nuevo aparece aquí solo al guardar un pedido: ponle su precio. También puedes añadirlos a mano.</p><div id="pr"></div>
+<div class="row"><input id="na" placeholder="Artículo"><input id="np" type="number" step="0.01" placeholder="€" style="width:90px"><button onclick="addP()">+</button></div></div>
+<div class="card"><h2>☁️ Copia en Drive</h2><p class="mu" style="margin-bottom:8px">Se sube sola al guardar un día, en el archivo «Copia seguridad Cuentas Pan.json» (distinto del del obrador). Si cambias de móvil o se borran los datos, pulsa Sincronizar y se recupera todo.</p><button class="pri" style="margin-top:0" onclick="drive()">☁️ Sincronizar ahora</button><p class="mu dr" style="margin-top:8px"></p></div>
+<div class="card"><h2>Copia en archivo</h2><p class="mu" style="margin-bottom:8px">Los datos se guardan en este móvil. Descarga una copia de vez en cuando.</p>
+<div class="row"><button style="flex:1" onclick="exp()">⬇️ Descargar copia</button><button style="flex:1" onclick="$('imp').click()">⬆️ Cargar copia</button></div>
+<input type="file" id="imp" accept=".json" style="display:none" onchange="imp(this)"></div></div>
+
+<script>
+const K='cuentasPan',$=id=>document.getElementById(id);
+let D=JSON.parse(localStorage.getItem(K)||'null')||{clients:['Jose','Mariló'],prices:{},days:{},del:[]};
+let T=[];D.del=D.del||[];if(D.clients.join()=='Cliente 1,Cliente 2')D.clients=['Jose','Mariló'];
+if(!Object.keys(D.days).length&&JSON.stringify(D.prices)==='{"Vienas":0.6,"Vienecillas":0.55,"Molletes":0.5,"Pitufos":0.45,"Integrales":0.45,"Cañas":1.3,"Bolilla":0.35}')D.prices={};
+const save=()=>localStorage.setItem(K,JSON.stringify(D));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const na=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const r2=n=>Math.round(n*100)/100;
+const eur=n=>r2(n).toFixed(2).replace('.',',')+' €';
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fi=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c,12)};
+const dm=s=>s.slice(8)+'/'+s.slice(5,7);
+const mon=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const dl=s=>fi(s).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'numeric'});
+const IGN=/\b(buenos|buenas|dias|días|tardes|noches|hola|gracias|gravias|porfa|porfs|porfavor|por favor|saludos|un abrazo|abrazos|besos|para manana|para mañana|manana|mañana|hoy|perdon|perdón|disculpa|necesito|necesitamos|necesitaria|quiero|quisiera|queremos|me pones|me das|me mandas|me traes|ponme|mandame|mándame|traeme|dame|pedido|lo siguiente|siguiente|ok|vale)\b/i;
+
+// ---- Catálogo de panes y precios de partida ----
+const STOP=new Set(['de','del','la','el','los','las','un','una','pan','panes','y','con','en','a','cortado','cortada','cortados','cortadas','rebanado']);
+const tk=s=>na(String(s)).replace(/1\/2|½/g,' medio ').replace(/1\/4|¼/g,' cuarto ').split(/[^a-z0-9]+/).filter(w=>w&&!/^\d+$/.test(w)&&!STOP.has(w)).map(w=>w.length>3&&w.endsWith('s')?w.slice(0,-1):w);
+const eq=(a,b)=>{if(a===b)return true;const L=Math.min(a.length,b.length);return L>=5&&lev(a,b)<=(L<=7?1:2)};
+const VAR=['bobo','bobo de lata','apelmazado','ceñido','cateto','rústico','cuatro cortes','de cruz'];
+const CAT=[
+ [4,['Pan de kilo']],
+ [2,['Pan medio kilo',...VAR.map(v=>'Pan medio kilo '+v),'Bolsa de 5 antequeranillos']],
+ [1.2,['Pan cuarto',...VAR.map(v=>'Pan cuarto '+v),'Bollo de teta','Bollo de piña','Roscas','Barras','Barras rústicas','Gallegas','Rústicas']],
+ [.65,['Vienas soja']],
+ [.6,['Bollitos de teta','Bollitos de piña','Molletes','Molletes rústicos','Antequeranos','Malagueñas','Malagueñas rústicas','Vienas','Vienas integrales']],
+ [.5,['Lenguas','Vienecillas','Pitufos soja','Hamburguesas']],
+ [.45,['Pitufos','Pitufos rústicos','Pitufos integrales','Antequeranillos']],
+ [.3,['Bolillas','Pitufos bolilla']],
+ [.25,['Pitufos pulguita','Pulgas']]];
+if(!D.seed){const np={},ren={};
+ CAT.forEach(([pr,ns])=>ns.forEach(n=>{const s=tk(n).join(' ');
+  const k=Object.keys(D.prices).find(x=>tk(x).join(' ')===s);
+  np[n]=(k!=null&&D.prices[k]!=null)?D.prices[k]:pr;
+  if(k!=null&&k!==n)ren[k]=n}));
+ for(const k in D.prices)if(!(k in ren)&&!(k in np))np[k]=D.prices[k];
+ for(const d in D.days)for(const i in D.days[d]){const o=D.days[d][i];for(const k in ren)if(o[k]!=null){o[ren[k]]=(o[ren[k]]||0)+o[k];delete o[k]}}
+ D.prices=np;D.seed=1;save()}
+const AL={'Bolsa de 5 antequeranillos':['bolsa antequerano','bolsa de antequeranos']};
+function match(txt){
+ const q=tk(txt);if(!q.length)return null;
+ const L=[];
+ for(const k of Object.keys(D.prices)){let b=null;
+  for(const p of [tk(k),...(AL[k]||[]).map(tk)]){if(!p.length)continue;
+   const m=q.filter(w=>p.some(x=>eq(w,x))).length;if(!m)continue;
+   const un=p.filter(x=>!q.some(w=>eq(w,x))).length;
+   if(!b||m>b.m||(m===b.m&&un<b.un))b={k,m,un}}
+  if(b)L.push(b)}
+ if(!L.length)return null;
+ L.sort((a,b)=>b.m-a.m||a.un-b.un);
+ const t=L[0];
+ if(t.m<q.length)return null;
+ const emp=L.filter(x=>x.m===t.m&&x.un===t.un&&x.k!==t.k);
+ let w='';
+ if(emp.length)w='también podría ser '+emp.slice(0,2).map(x=>x.k).join(' o ');
+ else if(t.un>0)w='he supuesto este, revísalo';
+ return{k:t.k,w}}
+const NUM={uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100};
+const TENS='treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa',UNI='uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve';
+// pasa "diez vienas y cinco pitufos" (dictado) a "10 vienas y 5 pitufos"
+const TENSS=new Set(TENS.split('|')),UNIS=new Set(UNI.split('|')),LET='[a-záéíóúüñ]+';
+function nums(s){
+ s=s.replace(/\bmedia docena\b/gi,'6').replace(/\b(\d+|una?)\s+docenas?\b/gi,(m,n)=>(/^\d/.test(n)?+n:1)*12);
+ s=s.replace(/1\/2|½/g,'medio').replace(/1\/4|¼/g,'cuarto');
+ s=s.replace(new RegExp('('+LET+')\\s+y\\s+('+LET+')','gi'),(m,a,b)=>TENSS.has(na(a))&&UNIS.has(na(b))?NUM[na(a)]+NUM[na(b)]:m);
+ return s.replace(new RegExp(LET,'gi'),(w,off,str)=>{const x=na(w);if(!Object.prototype.hasOwnProperty.call(NUM,x))return w;if(x==='cuatro'&&/^\s+cortes/i.test(str.slice(off+w.length)))return w;return NUM[x]})}
+
+function lev(a,b){const m=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)m[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return m[a.length][b.length]}
+const DIAS=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'],DRE=DIAS.join('|');
+const HDR=new RegExp('^(?:para\\s+)?(?:el\\s+)?('+DRE+')\\b\\s*[:\\-–]?\\s*(.*)$');
+const RM=/\b(lo mismo(?:ito)?|mismo pedido|igual que|idem|lo de (?:siempre|ayer|antes|anteayer)|lo del|lo habitual|repite|repetir|como (?:ayer|el))\b/;
+const VB=/^(anade(?:le|me)?|ponle|mas|suma(?:le)?|agrega(?:le)?|quita(?:le|me)?|sin|menos|resta(?:le)?|elimina)\b/;
+const EMO=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function item(p){
+ p=p.replace(EMO,'').replace(new RegExp(IGN.source+'[\\s!¡.,]*','gi'),' ').replace(/[.!¡?¿:]+/g,' ').replace(/\s+/g,' ').trim();
+ if(!p)return null;
+ const m=p.match(/^(?:(\d+)|(una?)(?=\s))\s*(?:de\s+)?(.+)$/i);
+ const q=m?(m[1]?+m[1]:1):1,n=m?m[3].trim():p,r=match(n);
+ if(!m&&!r)return{bad:p};
+ return r?[r.k,q,r.w,n]:[cap(n),q,'',n]}
+// aplica "añade / quita" sobre un pedido base
+function modif(base,rest,bad,notes){let mode=1;
+ rest.split(/[,;]|\s\+\s|\s+y\s+(?=\d|una?\s|anad|pon|quit|sin\b|menos|mas\b)/).forEach(seg=>{
+  seg=seg.trim().replace(/^y\s+/,'');if(!seg)return;
+  let v;
+  if(v=seg.match(/^(?:anade(?:le|me)?|ponle|ponme|pon|mas|suma(?:le)?|agrega(?:le)?)\s+(.*)$/)){mode=1;seg=v[1]}
+  else if(v=seg.match(/^(?:quita(?:le|me)?|sin|menos|resta(?:le)?|elimina)\s+(.*)$/)){mode=-1;seg=v[1]}
+  if(mode<0&&!/^(\d|una?\s)/.test(seg)){const mt=match(seg);if(mt){delete base[mt.k];return}}
+  const r=item(seg);if(!r)return;if(r.bad){bad.push(r.bad);return}
+  if(r[2])notes.push('⚠️ «'+r[3]+'» → '+r[0]+' ('+r[2]+')');
+  const nv=(base[r[0]]||0)+mode*r[1];if(nv>0)base[r[0]]=nv;else delete base[r[0]]})}
+function refDay(s,cur){
+ if(/anteayer|antes de ayer/.test(s))return iso(add(fi(cur),-2));
+ if(/\bayer\b/.test(s))return iso(add(fi(cur),-1));
+ const m=s.match(new RegExp('\\b('+DRE+')\\b'));
+ if(m){const w=DIAS.indexOf(m[1]);let x=add(fi(cur),-1);while(x.getDay()!=w)x=add(x,-1);return iso(x)}
+ return null}
+// txt = WhatsApp pegado; d0 = día elegido; ci = cliente. Devuelve pedidos por día.
+function parse(txt,d0,ci){const res={},bad=[],notes=[];let cur=d0;
+ const get=k=>res[k]||(D.days[k]||{})[ci];
+ const prev=c=>{let b=null;for(const k of new Set([...Object.keys(D.days),...Object.keys(res)]))if(k<c&&get(k)&&Object.keys(get(k)).length&&(!b||k>b))b=k;return b};
+ function line(s){
+  s=s.trim();if(!s)return;
+  const h=na(s).match(HDR);
+  if(h){const w=DIAS.indexOf(h[1]);let x=fi(d0);while(x.getDay()!=w)x=add(x,1);cur=iso(x);s=s.slice(s.length-h[2].length);if(!s.trim())return}
+  const s2=na(s);
+  if(RM.test(s2)){
+   const ref=refDay(s2,cur);let k=ref&&get(ref)?ref:null;
+   if(!k){k=prev(cur);if(ref&&k)notes.push('⚠️ '+dl(cur)+': no había pedido el '+dl(ref)+', he copiado el del '+dl(k))}
+   if(!k){bad.push(s+' (no encuentro un pedido anterior)');return}
+   const base={...get(k)};
+   modif(base,s.replace(/miércoles/gi,'miercoles').replace(/sábado/gi,'sabado').replace(new RegExp(RM.source,'gi'),' ').replace(/antes de ayer/gi,' ').replace(new RegExp('\\b(que|ayer|anteayer|el|del|de|hoy|pero|ademas|además|tambien|también|'+DRE+')\\b','gi'),' '),bad,notes);
+   if(Object.keys(base).length)res[cur]=base;else delete res[cur];
+   notes.push('↩︎ '+dl(cur)+': igual que el '+dl(k));return}
+  if(VB.test(s2)){
+   const bs=res[cur]||{};modif(bs,s2,bad,notes);if(Object.keys(bs).length)res[cur]=bs;else delete res[cur];return}
+  s.split(/[,;]|\sy\s(?=\d)|\s\+\s|(?<!\bde)(?<!\bbolsas?)\s+(?=\d+\s*[a-z])/i).forEach(p0=>{
+   const ys=p0.split(/\s+y\s+/i),parts=(ys.length>1&&ys.every(x=>{const z=item(x);return z&&!z.bad}))?ys:[p0];
+   parts.forEach(p=>{const r=item(p);if(!r)return;if(r.bad){bad.push(r.bad);return}
+    if(r[2])notes.push('⚠️ «'+r[3]+'» → '+r[0]+' ('+r[2]+')');
+    const o=res[cur]=res[cur]||{};o[r[0]]=(o[r[0]]||0)+r[1]})})}
+ txt.split('\n').forEach(l=>{
+  l=l.replace(/^\[?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s+[\d:.]+(\s?[ap]\.?\s?m\.?)?\]?\s*-?\s*[^:]*:\s*/i,'');
+  line(nums(l))});
+ return{res,bad,notes}}
+const val=o=>{let t=0,sp=[];for(const a in o){const p=D.prices[a];if(p==null)sp.push(a);else t+=r2(o[a]*p)}return{t:r2(t),sp}};
+const lista=o=>Object.entries(o).map(([a,q])=>q+' '+a).join(', ');
+
+function cuenta(i,days){const tot={},rows=[];let t=0,sp=new Set();
+ days.forEach(d=>{const o=(D.days[d]||{})[i];if(!o)return;const v=val(o);t=r2(t+v.t);v.sp.forEach(x=>sp.add(x));
+  rows.push({d,txt:lista(o),t:v.t});for(const a in o)tot[a]=(tot[a]||0)+o[a]});
+ return{rows,tot,t,sp:[...sp]}}
+function arts(tot){return Object.entries(tot).map(([a,q])=>a+': '+q+(D.prices[a]!=null?' × '+eur(D.prices[a]).replace(' €','')+' = '+eur(q*D.prices[a]):' (sin precio)')).join('\n')}
+function cp(k){navigator.clipboard.writeText(T[k]).then(()=>alert('Copiado'),()=>alert('No se pudo copiar'))}
+function bloque(h,txt){T.push(txt);return h+'<pre>'+esc(txt)+'</pre><button onclick="cp('+(T.length-1)+')" style="width:100%">📋 Copiar cuenta</button>'}
+
+function show(n){for(let i=0;i<4;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
+ if(n==1)rendS();if(n==2)rendM();if(n==3)rendA()}
+
+function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=D.clients.map((n,i)=>`<div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea>`).join('')}
+async function pg(i){try{const t=await navigator.clipboard.readText();const e=$('ta'+i);e.value=(e.value?e.value+'\n':'')+t}catch(e){alert('Mantén pulsado el cuadro y elige Pegar')}}
+// ---- Dictado por voz (micrófono de cada cliente) ----
+let rec=null,recI=-1,recOn=false;
+function micStop(){recOn=false;if(rec){try{rec.stop()}catch(e){}}document.querySelectorAll('[id^=mic]').forEach(b=>{b.textContent='🎤';b.classList.remove('rec')})}
+function mic(i){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){alert('Este navegador no tiene dictado por voz. Usa el micrófono del teclado del móvil.');return}
+ if(recOn){const igual=recI===i;micStop();if(igual)return}
+ recI=i;recOn=true;const e=$('ta'+i),b=$('mic'+i);b.textContent='⏹️';b.classList.add('rec');
+ const go=()=>{rec=new SR();rec.lang='es-ES';rec.interimResults=false;rec.continuous=false;
+  rec.onresult=ev=>{for(let k=ev.resultIndex;k<ev.results.length;k++)if(ev.results[k].isFinal){const t=ev.results[k][0].transcript.trim();if(t)e.value=(e.value&&!/\n$/.test(e.value)?e.value+'\n':e.value)+t}};
+  rec.onerror=ev=>{recOn=false;if(ev.error==='not-allowed'||ev.error==='service-not-allowed')alert('Permite el micrófono para esta página.')};
+  rec.onend=()=>{if(recOn){try{go()}catch(x){micStop()}}else micStop()};
+  rec.start()};
+ go()}
+// ---- Pedido anterior encima de cada cuadro ----
+function prevs(){const f=$('fecha').value;if(!f)return;
+ D.clients.forEach((n,i)=>{const e=$('pv'+i);if(!e)return;
+  let k=null;for(const d in D.days)if(d<f&&D.days[d][i]&&(!k||d>k))k=d;
+  const hoy=(D.days[f]||{})[i];
+  let t=k?'Pedido anterior ('+dl(k)+'): '+lista(D.days[k][i])+' = '+eur(val(D.days[k][i]).t)+'\n👆 toca para escribir «lo mismo»':'Sin pedido anterior guardado';
+  if(hoy)t='✅ Ya guardado este día: '+lista(hoy)+' = '+eur(val(hoy).t)+'\n'+t;
+  e.style.whiteSpace='pre-line';e.textContent=t})}
+function repite(i){const e=$('ta'+i);if(!e.value.trim())e.value='lo mismo'}
+function guardar(){const d=$('fecha').value;if(!d){alert('Elige el día');return}
+ const msg=[];
+ D.clients.forEach((n,i)=>{const t=$('ta'+i).value.trim();if(!t)return;const{res,bad,notes}=parse(t,d,i);
+  const ds=Object.keys(res).sort();
+  if(!ds.length){msg.push('⚠️ '+n+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):''));return}
+  msg.push('✅ '+n);
+  ds.forEach(k=>{const o=res[k];D.days[k]=D.days[k]||{};D.days[k][i]=o;D.del=D.del.filter(x=>x!==k+'|'+i);const v=val(o);for(const a in o)if(!(a in D.prices))D.prices[a]=null;
+   msg.push('   '+dl(k)+': '+lista(o)+' = '+eur(v.t)+(v.sp.length?'\n      ⚠️ sin precio: '+v.sp.join(', '):''))});
+  notes.forEach(x=>msg.push('   '+x));
+  if(bad.length)msg.push('   ⚠️ no entendido: '+bad.join(' | '));
+  $('ta'+i).value=''});
+ save();prevs();const s=$('st');s.style.display='';s.textContent=msg.length?msg.join('\n'):'No hay nada que guardar.';drive()}
+
+function rendS(){T=[];const m=mon(fi($('sd').value||iso(new Date())));const days=[...Array(7)].map((_,k)=>iso(add(m,k)));
+ $('semana').innerHTML=D.clients.map((n,i)=>{const c=cuenta(i,days);
+  const head=n+' — semana '+dm(days[0])+' al '+dm(days[6]);
+  const txt=head+'\n'+(c.rows.length?c.rows.map(r=>dl(r.d)+': '+r.txt+' = '+eur(r.t)).join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL SEMANA: '+eur(c.t):'Sin pedidos');
+  const filas=c.rows.map(r=>`<div class="dia"><span>${esc(dl(r.d))}: ${esc(r.txt)}<br><b>${eur(r.t)}</b></span><button onclick="del('${r.d}',${i})">✕</button></div>`).join('');
+  return '<div class="card">'+bloque('<h2>'+esc(n)+'</h2>'+filas+'<div class="tot">Total semana: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+'</div>'}).join('')}
+function del(d,i){if(!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;delete D.days[d][i];if(!Object.keys(D.days[d]).length)delete D.days[d];D.del.push(d+'|'+i);save();rendS();drive()}
+
+function rendM(){T=[];const v=$('mes').value||iso(new Date()).slice(0,7);const[y,mo]=v.split('-').map(Number);
+ const ini=new Date(y,mo-1,1,12),fin=new Date(y,mo,0,12);
+ const nom=ini.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+ $('mesv').innerHTML=D.clients.map((n,i)=>{let ac=0,all=[],l=[],h='';
+  for(let w=mon(ini);w<=fin;w=add(w,7)){const ds=[];for(let k=0;k<7;k++){const x=add(w,k);if(x>=ini&&x<=fin)ds.push(iso(x))}
+   const c=cuenta(i,ds);all.push(...ds);if(!c.rows.length)continue;ac=r2(ac+c.t);
+   const e='Semana '+dm(ds[0])+' al '+dm(ds[ds.length-1])+': '+eur(c.t)+'  → acumulado '+eur(ac);l.push(e)}
+  const c=cuenta(i,all);
+  const txt=n+' — '+nom+'\n'+(l.length?l.join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL DEL MES: '+eur(c.t):'Sin pedidos');
+  return '<div class="card">'+bloque('<h2>'+esc(n)+'</h2><div class="tot">Total del mes: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+'</div>'}).join('')}
+
+function rendA(){$('cl').innerHTML=D.clients.map((n,i)=>`<input value="${esc(n)}" onchange="D.clients[${i}]=this.value||'Cliente ${i+1}';save();cuadros();auto()" style="margin-bottom:6px">`).join('');
+ $('pr').innerHTML=Object.keys(D.prices).map(a=>`<div class="row"><span style="flex:1">${esc(a)}</span><input type="number" step="0.01" value="${D.prices[a]??''}" placeholder="sin precio" data-a="${esc(a)}" onchange="setP(this.dataset.a,this.value)" style="width:90px"><button onclick="delP(this.dataset.a)" data-a="${esc(a)}">✕</button></div>`).join('')}
+function addP(){const a=$('na').value.trim(),p=parseFloat($('np').value);if(!a||isNaN(p))return;D.prices[a.charAt(0).toUpperCase()+a.slice(1)]=p;save();auto();$('na').value='';$('np').value='';rendA()}
+function delP(a){delete D.prices[a];save();rendA();auto()}
+function setP(a,v){D.prices[a]=v===''?null:(parseFloat(v)||0);save();auto()}
+function exp(){const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cuentas-pan-'+iso(new Date())+'.json';a.click()}
+function imp(f){const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.days||!x.prices)throw 0;if(confirm('Se sustituirán los datos de este móvil por los de la copia. ¿Seguro?')){D=x;D.del=D.del||[];D.seed=1;save();cuadros();rendA()}}catch(e){alert('Archivo no válido')}};r.readAsText(f.files[0])}
+
+
+// ---- Copia en Drive (archivo propio, no toca el del obrador) ----
+const CID="956346540527-sn0ah5rc04km64se7bfhbfg5jtf46nir.apps.googleusercontent.com",FN='Copia seguridad Cuentas Pan.json',TK='cuentasPanToken';
+let tc=null,rej=null;
+const say=t=>document.querySelectorAll('.dr').forEach(e=>e.textContent=t);
+const H=t=>({Authorization:'Bearer '+t});
+function tok(){return new Promise((ok,ko)=>{rej=ko;
+ try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)return ok(g.t)}catch(e){}
+ if(!window.google||!google.accounts)return ko('sin conexión con Google');
+ tc=tc||google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.file',callback:()=>{},error_callback:()=>rej&&rej('no se pudo iniciar sesión con Google')});
+ tc.callback=r=>{if(r.error)return ko('no se pudo iniciar sesión con Google');localStorage.setItem(TK,JSON.stringify({t:r.access_token,ex:Date.now()+(+r.expires_in||3600)*1000}));ok(r.access_token)};
+ tc.requestAccessToken({prompt:''})})}
+async function buscar(t){const r=await fetch('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("name = '"+FN+"' and trashed = false")+'&fields=files(id)',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return(await r.json()).files[0]||null}
+async function bajar(t,id){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return r.json()}
+async function subir(t,id,obj){const j=JSON.stringify(obj),ct='application/json; charset=UTF-8';let r;
+ if(id)r=await fetch('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:{...H(t),'Content-Type':ct},body:j});
+ else{const b='cp'+Date.now();r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{...H(t),'Content-Type':'multipart/related; boundary='+b},body:'--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+JSON.stringify({name:FN,mimeType:'application/json'})+'\r\n--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+j+'\r\n--'+b+'--'})}
+ if(!r.ok)throw 'error '+r.status}
+function fus(rem){const days={};
+ for(const d in(rem.days||{}))days[d]={...rem.days[d]};
+ D.del.forEach(x=>{const[d,i]=x.split('|');if(days[d])delete days[d][i]});
+ for(const d in D.days)days[d]={...(days[d]||{}),...D.days[d]};
+ for(const d in days)if(!Object.keys(days[d]).length)delete days[d];
+ return days}
+async function drive(){say('☁️ Conectando con Drive...');
+ try{const t=await tok(),f=await buscar(t),rem=f?await bajar(t,f.id):{},antes=D.clients.join();
+  const nuevo=!Object.keys(D.days).length;
+  D.days=fus(rem);
+  if((nuevo||!Object.keys(D.prices).length)&&rem.prices&&Object.keys(rem.prices).length)D.prices=rem.prices;
+  if(antes=='Jose,Mariló'&&rem.clients)D.clients=rem.clients;
+  save();
+  await subir(t,f&&f.id,{app:'cuentas-pan',fecha:new Date().toISOString(),clients:D.clients,prices:D.prices,days:D.days});
+  D.del=[];save();if(D.clients.join()!=antes)cuadros();
+  say('☁️ Copia guardada en Drive ('+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+')')
+ }catch(e){say('⚠️ No se ha subido a Drive ('+((e&&e.message)||e)+'). Está guardado en el móvil.')}}
+function auto(){try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)drive()}catch(e){}}
+
+$('fecha').value=iso(new Date());$('sd').value=iso(new Date());$('mes').value=iso(new Date()).slice(0,7);
+cuadros();show(0);
+</script></body></html>
