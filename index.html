@@ -139,10 +139,9 @@ function match(txt){
  else if(t.un>0)w='he supuesto este, revísalo';
  return{k:t.k,w,alts:[t.k,...emp.map(x=>x.k)]}}
 const NUM={uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100};
-// nombre visible en los textos: la bolsa de antequeranillos se escribe como se pide («cinco antequeranillos»)
-const NUMW=Object.fromEntries(Object.entries(NUM).map(([w,n])=>[n,w]));
+// Las cantidades copiadas para WhatsApp siempre se escriben en cifras.
 const NUML=/\b(un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|medio|media|cuarto|docenas?)\b/;
-const nom=(a,q)=>a==='Bolsa de 5 antequeranillos'?(NUMW[q*5]||(q*5))+' antequeranillos':q+' '+a;
+const nom=(a,q)=>a==='Bolsa de 5 antequeranillos'?(q*5)+' antequeranillos':q+' '+a;
 const TENS='treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa',UNI='uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve';
 // pasa "diez vienas y cinco pitufos" (dictado) a "10 vienas y 5 pitufos"
 const TENSS=new Set(TENS.split('|')),UNIS=new Set(UNI.split('|')),LET='[a-záéíóúüñ]+';
