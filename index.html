@@ -139,6 +139,9 @@ function match(txt){
  else if(t.un>0)w='he supuesto este, revísalo';
  return{k:t.k,w,alts:[t.k,...emp.map(x=>x.k)]}}
 const NUM={uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100};
+// nombre visible en los textos: la bolsa de antequeranillos se escribe como se pide («cinco antequeranillos»)
+const NUMW=Object.fromEntries(Object.entries(NUM).map(([w,n])=>[n,w]));
+const nom=(a,q)=>a==='Bolsa de 5 antequeranillos'?(NUMW[q*5]||(q*5))+' antequeranillos':q+' '+a;
 const TENS='treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa',UNI='uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve';
 // pasa "diez vienas y cinco pitufos" (dictado) a "10 vienas y 5 pitufos"
 const TENSS=new Set(TENS.split('|')),UNIS=new Set(UNI.split('|')),LET='[a-záéíóúüñ]+';
@@ -168,8 +171,14 @@ function resuelve(n,q,tag){const r=match(n),key=na(n);
 function item(p){
  p=p.replace(EMO,'').replace(new RegExp(IGN.source+'[\\s!¡.,]*','gi'),' ').replace(/[.!¡?¿:]+/g,' ').replace(/\s+/g,' ').trim();
  if(!p)return null;
+ // regla David: «cinco antequeranillos» = 1 bolsa de 5 (2 €), no 5 sueltos a 0,45 €
+ p=p.replace(/^5\s+antequeranillos?\b/i,'bolsa de 5 antequeranillos');
  const m=p.match(/^(?:(\d+)|(una?)(?=\s))\s*(?:de\s+)?(.+)$/i);
  const q=m?(m[1]?+m[1]:1):1,n=m?m[3].trim():p,key=na(n);
+ if(q===5){const r5=match(n);
+  if(r5&&r5.k==='Antequeranillos'){const o5=resuelve('bolsa de 5 antequeranillos',1,'');
+   if(o5){if(r5.w){dud(key,{t:n,kind:'a',guess:'Bolsa de 5 antequeranillos',alts:r5.alts});return[o5[0],1,r5.w,n,0,'']}
+   return o5}}}
  const o=resuelve(n,q,'');if(o)return o;
  // "nombre + diferencia" (cruda, cocida, bien hecha...): lo de detrás es una nota solo para copiar
  const w=n.split(/\s+/);
@@ -225,17 +234,17 @@ const val=o=>{let t=0,sp=[];for(const a in o){const p=D.prices[a];if(p==null)sp.
 // líneas para mostrar/copiar: el pan base más la diferencia que se escribió (cruda, cocida...)
 function lineas(d,i,o){const N=D.notes[d+'|'+i]||[],out=[];
  for(const a in o){const T=N.filter(x=>x.a===a&&x.t),s=T.reduce((z,x)=>z+x.q,0);
-  if(!T.length||s>o[a]){out.push(o[a]+' '+a);continue}
-  if(o[a]-s>0)out.push((o[a]-s)+' '+a);
-  T.forEach(x=>out.push(x.q+' '+a+' '+x.t))}
+  if(!T.length||s>o[a]){out.push(nom(a,o[a]));continue}
+  if(o[a]-s>0)out.push(nom(a,o[a]-s));
+  T.forEach(x=>out.push(nom(a,x.q)+' '+x.t))}
  return out}
-const lista=o=>Object.entries(o).map(([a,q])=>q+' '+a).join(', ');
+const lista=o=>Object.entries(o).map(([a,q])=>nom(a,q)).join(', ');
 
 function cuenta(i,days){const tot={},rows=[];let t=0,sp=new Set();
  days.forEach(d=>{const o=(D.days[d]||{})[i];if(!o)return;const v=val(o);t=r2(t+v.t);v.sp.forEach(x=>sp.add(x));
   rows.push({d,txt:lista(o),t:v.t});for(const a in o)tot[a]=(tot[a]||0)+o[a]});
  return{rows,tot,t,sp:[...sp]}}
-function arts(tot){return Object.entries(tot).map(([a,q])=>a+': '+q+(D.prices[a]!=null?' × '+eur(D.prices[a]).replace(' €','')+' = '+eur(q*D.prices[a]):' (sin precio)')).join('\n')}
+function arts(tot){return Object.entries(tot).map(([a,q])=>a==='Bolsa de 5 antequeranillos'&&D.prices[a]!=null?'antequeranillos: '+(q*5)+' = '+eur(q*D.prices[a]):a+': '+q+(D.prices[a]!=null?' × '+eur(D.prices[a]).replace(' €','')+' = '+eur(q*D.prices[a]):' (sin precio)')).join('\n')}
 function cp(k){navigator.clipboard.writeText(T[k]).then(()=>alert('Copiado'),()=>alert('No se pudo copiar'))}
 function bloque(h,txt){T.push(txt);return h+'<pre>'+esc(txt)+'</pre><button onclick="cp('+(T.length-1)+')" style="width:100%">📋 Copiar resumen</button>'}
 
