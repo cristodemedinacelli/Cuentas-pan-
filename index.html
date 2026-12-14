@@ -21,6 +21,7 @@ h2{font-size:1rem;margin-bottom:6px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
 button{min-height:46px;padding:0 12px;border:0;border-radius:8px;font-weight:700;font-size:.92rem;background:#2a3247;color:var(--tx);cursor:pointer}
 .pri{background:var(--ac);color:#171308;width:100%;margin-top:8px}
+#gt:disabled{opacity:.55;cursor:default}
 textarea,input,select{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:16px;color-scheme:dark}
 textarea{height:110px;margin:6px 0}
 button.rec{background:#a8322a;color:#fff}
@@ -51,6 +52,7 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 <div class="wk"><button onclick="sw(-1)">◀</button><label id="sem" style="flex:1;text-align:center"></label><button onclick="sw(1)">▶</button></div>
 <div class="dias" id="dias"></div>
 <div id="cuadros"></div>
+<div class="cl" id="gtPanel" hidden><button id="gt" type="button" class="pri" onclick="guardarTodos()">Guardar todos los pedidos</button><p id="gtEstado" class="mu" role="status" style="margin-top:6px"></p></div>
 <p class="mu dr" style="margin-top:10px"></p></div><div id="wa"></div></div>
 
 <div id="t1" style="display:none"><div class="card"><label>Cualquier día de la semana</label><input type="date" id="sd" onchange="rendS()"></div><div id="semana"></div></div>
@@ -292,7 +294,7 @@ function anulaCta(i){const b=D.billed[i];if(!b)return;const p=D.billedPrev[i];
 function show(n){micStop(true);for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
  if(n==1)rendS();if(n==2)rendM();if(n==3){$('ed').value=$('fecha').value;rendE()}if(n==4)rendA()}
 
-function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=AC().map(({n,i})=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button id="ped${i}" onclick="pedir(${i})">📲 Pedir</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('')}
+function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=AC().map(({n,i})=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button id="ped${i}" onclick="pedir(${i})">📲 Pedir</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('');$('gtPanel').hidden=!AC().length}
 async function pg(i){try{const t=await navigator.clipboard.readText();const e=$('ta'+i);e.value=(e.value?e.value+'\n':'')+t}catch(e){alert('Mantén pulsado el cuadro y elige Pegar')}}
 // ---- Dictado por voz (micrófono de cada cliente) ----
 let rec=null,recI=-1,recOn=false,lastV=0;
@@ -329,15 +331,41 @@ function dias(){const f=$('fecha').value;if(!f)return;const m=mon(fi(f));
  $('dias').innerHTML=DN.map((x,k)=>{const d=iso(add(m,k)),pts=AC().map(({i})=>(D.days[d]||{})[i]?'●':'○').join('');
   return '<button class="'+(d==f?'on':'')+'" onclick="setF(\''+d+'\')">'+x+'<br><b style="font-size:1.1rem">'+fi(d).getDate()+'</b><small>'+pts+'</small></button>'}).join('');
  $('sem').textContent='Semana del '+dm(iso(m))+' al '+dm(iso(add(m,5)))}
-function setF(s){$('fecha').value=s;dias();prevs()}
+function setF(s){$('fecha').value=s;$('gtEstado').textContent='';dias();prevs()}
 function sw(n){setF(iso(add(mon(fi($('fecha').value)),7*n)))}
 // al abrir: mañana si ya es por la tarde (los pedidos llegan de noche); el domingo pasa a la semana siguiente
 function iniFecha(){const n=new Date();let d=new Date(n.getFullYear(),n.getMonth(),n.getDate(),12);if(n.getHours()>=15)d=add(d,1);if(d.getDay()==0)d=add(d,1);setF(iso(d))}
 let NUEVOS=[];
 const deshaz=()=>{NUEVOS.forEach(n=>delete D.prices[n]);NUEVOS=[];save()};
-async function guardar(i){micStop(true);NUEVOS=[];const d=$('fecha').value;if(!d){alert('Elige el día');return}
- const s=$('st'+i),t=$('ta'+i).value.trim();s.style.display='';
- if(!t){s.textContent='No hay nada que guardar.';return}
+let guardando=false;
+async function guardar(i){
+ if(guardando)return;
+ const d=$('fecha').value;if(!d){alert('Elige el día');return}
+ guardando=true;$('gt').disabled=true;$('gtEstado').textContent='';
+ micStop(true);
+ try{if(await preparaYGuarda(i,d,$('ta'+i).value.trim()))sync()}
+ finally{guardando=false;$('gt').disabled=false}}
+async function guardarTodos(){
+ if(guardando)return;
+ const d=$('fecha').value;if(!d){alert('Elige el día');return}
+ const es=$('gtEstado'),trabajos=AC().map(({n,i})=>({n,i,t:$('ta'+i).value.trim()})).filter(x=>x.t);
+ if(!trabajos.length){es.textContent='No hay pedidos escritos para guardar.';return}
+ guardando=true;$('gt').disabled=true;micStop(true);
+ let n=0,pendientes=[];
+ try{
+  for(const x of trabajos){
+   es.textContent='Revisando: '+x.n+'…';
+   if(await preparaYGuarda(x.i,d,x.t))n++;
+   else pendientes.push(x.n);
+  }
+  es.textContent=`Guardados: ${n} de ${trabajos.length}.`+(pendientes.length?' Sin guardar: '+pendientes.join(', ')+'.':'');
+ }finally{
+  guardando=false;$('gt').disabled=false;
+  if(n)sync();
+ }}
+async function preparaYGuarda(i,d,t){NUEVOS=[];
+ const s=$('st'+i);s.style.display='';
+ if(!t){s.textContent='No hay nada que guardar.';return false}
  ANS=new Map();const p1=parse(t,d,i);let p=p1,m=null;
  if(p1.dudas.length){m=await corrige(p1.dudas);
   if(!m){deshaz();s.textContent='⏸️ No se ha guardado nada. Corrige el texto y vuelve a pulsar Guardar.';return}
@@ -351,7 +379,7 @@ async function guardar(i){micStop(true);NUEVOS=[];const d=$('fecha').value;if(!d
  // un pan nuevo que quitaste de la lista no se queda en el catálogo
  NUEVOS.forEach(n=>{if(!Object.values(p.res).some(o=>n in o))delete D.prices[n]});NUEVOS=[]
  if(m){p1.dudas.forEach(u=>{const v=m.get(u.key);if(u.kind!=='b'&&v&&(v in D.prices))D.alias[u.key]=v});save()}
- listo(i,p)}
+ return listo(i,p)}
 // lista editable «este cliente llevará esto» antes de guardar
 function revisa(i,p){return new Promise(ok=>{
  const R={};for(const d in p.res)R[d]={...p.res[d]};
@@ -386,15 +414,15 @@ function revisa(i,p){return new Promise(ok=>{
    R[d][r.k]=(R[d][r.k]||0)+q;pinta()})};
  pinta()})}
 function listo(i,p){const{res,bad,notes,tags}=p,s=$('st'+i);
- if(!Object.keys(res).length){s.textContent='⚠️ '+D.clients[i]+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):'');return}
- fin(i,res,bad,notes,tags)}
+ if(!Object.keys(res).length){s.textContent='⚠️ '+D.clients[i]+': no he entendido nada'+(bad.length?'\n   ⚠️ '+bad.join(' | '):'');return false}
+ fin(i,res,bad,notes,tags);return true}
 function fin(i,res,bad,notes,tags){const s=$('st'+i),ds=Object.keys(res).sort(),msg=[];
  msg.push('✅ '+D.clients[i]);
  ds.forEach(k=>{const o=res[k];D.days[k]=D.days[k]||{};D.days[k][i]=o;D.del=D.del.filter(x=>x!==k+'|'+i);D.notes[k+'|'+i]=((tags&&tags[k])||[]).filter(x=>o[x.a]);const v=val(o);for(const a in o)if(!(a in D.prices))D.prices[a]=null;
   msg.push('   '+dl(k)+': '+lineas(k,i,o).join(', ')+' = '+eur(v.t)+(v.sp.length?'\n      ⚠️ sin precio: '+v.sp.join(', '):''))});
  notes.forEach(x=>msg.push('   '+x));
  if(bad.length)msg.push('   ⚠️ no entendido: '+bad.join(' | '));
- $('ta'+i).value='';save();prevs();dias();s.style.display='';s.textContent=msg.join('\n');sync()}
+ $('ta'+i).value='';save();prevs();dias();s.style.display='';s.textContent=msg.join('\n')}
 // parecido de una palabra con la lista de panes (para sugerir)
 function sugiere(u){const a=na(u).replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim(),qs=tk(u),r=(x,y)=>lev(x,y)/Math.max(x.length,y.length,1);
  return Object.keys(D.prices).map(k=>{let sc=Math.min(r(a,na(k)),r(a.replace(/ /g,''),na(k).replace(/ /g,'')));
