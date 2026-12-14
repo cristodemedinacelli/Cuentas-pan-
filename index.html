@@ -241,11 +241,11 @@ function parse(txt,d0,ci){const res={},bad=[],notes=[],tags={};let cur=d0;DB=new
  return{res,bad,notes,dudas:[...DB.values()],tags}}
 const val=o=>{let t=0,sp=[];for(const a in o){const p=D.prices[a];if(p==null)sp.push(a);else t+=r2(o[a]*p)}return{t:r2(t),sp}};
 // líneas para mostrar/copiar: el pan base más la diferencia que se escribió (cruda, cocida...)
-function lineas(d,i,o){const N=D.notes[d+'|'+i]||[],out=[];
+function lineas(d,i,o,formato=nom){const N=D.notes[d+'|'+i]||[],out=[];
  for(const a in o){const T=N.filter(x=>x.a===a&&x.t),s=T.reduce((z,x)=>z+x.q,0);
-  if(!T.length||s>o[a]){out.push(nom(a,o[a]));continue}
-  if(o[a]-s>0)out.push(nom(a,o[a]-s));
-  T.forEach(x=>out.push(nom(a,x.q)+' '+x.t))}
+  if(!T.length||s>o[a]){out.push(formato(a,o[a]));continue}
+  if(o[a]-s>0)out.push(formato(a,o[a]-s));
+  T.forEach(x=>out.push(formato(a,x.q)+' '+x.t))}
  return out}
 const lista=o=>Object.entries(o).map(([a,q])=>nom(a,q)).join(', ');
 
@@ -318,11 +318,20 @@ function prevs(){const f=$('fecha').value;if(!f)return;
   let t=k?'Pedido anterior ('+dl(k)+'): '+lista(D.days[k][i])+' = '+eur(val(D.days[k][i]).t)+'\n👆 toca para escribir «lo mismo»':'Sin pedido anterior guardado';
   if(hoy)t='✅ Ya guardado este día: '+lineas(f,i,hoy).join(', ')+' = '+eur(val(hoy).t)+'\n'+t;
   e.style.whiteSpace='pre-line';e.textContent=t});wa()}
+// El primer número cuenta piezas; 1/4 y 1/2 indican el tamaño de cada pieza.
+function nomWA(a,q){
+ const m=a.match(/^Pan (cuarto(?: kilo)?|medio(?: kilo)?)(?:\s+(.+))?$/i);
+ if(!m)return nom(a,q);
+ const v=(m[2]||'pan').toLowerCase();
+ const plurales={'bobo':'bobos','bobo de lata':'bobos de lata','apelmazado':'apelmazados','ceñido':'ceñidos','cateto':'catetos','rústico':'rústicos','cuatro cortes':'cuatro cortes','de cruz':'de cruz','pan':'panes'};
+ const nombre=q>1&&Object.hasOwn(plurales,v)?plurales[v]:v;
+ return q+' '+(/^cuarto/i.test(m[1])?'1/4':'1/2')+' '+nombre;
+}
 let WA='';
 function wa(){const f=$('fecha').value,e=$('wa');if(!f||!e)return;
  const L=AC().map(({n,i})=>({n,i,o:(D.days[f]||{})[i]})).filter(x=>x.o&&Object.keys(x.o).length);
  if(!L.length){WA='';e.innerHTML='';return}
- WA='Pedido '+dl(f)+'\n\n'+L.map(x=>'*'+x.n+'*\n'+lineas(f,x.i,x.o).join('\n')).join('\n\n');
+ WA='Pedido '+dl(f)+'\n\n'+L.map(x=>'*'+x.n+'*\n'+lineas(f,x.i,x.o,nomWA).join('\n')).join('\n\n');
  e.innerHTML='<div class="card"><h2>📲 Para el grupo de WhatsApp</h2><pre>'+esc(WA)+'</pre><button class="pri" style="margin-top:0" onclick="cpWA()">📋 Copiar para WhatsApp</button></div>'}
 function cpWA(){navigator.clipboard.writeText(WA).then(()=>alert('Copiado'),()=>alert('No se pudo copiar'))}
 function repite(i){const e=$('ta'+i);if(!e.value.trim())e.value='lo mismo'}
