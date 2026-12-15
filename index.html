@@ -24,7 +24,6 @@ button{min-height:46px;padding:0 12px;border:0;border-radius:8px;font-weight:700
 #gt:disabled{opacity:.55;cursor:default}
 textarea,input,select{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:16px;color-scheme:dark}
 textarea{height:110px;margin:6px 0}
-button.rec{background:#a8322a;color:#fff}
 .dias{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 4px}
 .dias button{min-height:62px;padding:4px 0;line-height:1.15;font-size:.85rem;background:#2a3247}
 .dias button.on{background:var(--ac);color:#171308}
@@ -291,25 +290,11 @@ function cpCta(i){const hoy=iso(new Date()),r=rango(i);
 function anulaCta(i){const b=D.billed[i];if(!b)return;const p=D.billedPrev[i];
  if(!confirm('¿Anular la última cuenta copiada (hasta el '+dm(b)+')?\nLa próxima cuenta empezará '+(p?'el '+dm(iso(add(fi(p),1))):'el día 1 del mes')+'.'))return;
  D.billed[i]=p||null;D.billedPrev[i]=null;save();refCta();sync()}
-function show(n){micStop(true);for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
+function show(n){for(let i=0;i<5;i++){$('t'+i).style.display=i==n?'':'none';$('b'+i).className=i==n?'on':''}
  if(n==1)rendS();if(n==2)rendM();if(n==3){$('ed').value=$('fecha').value;rendE()}if(n==4)rendA()}
 
-function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=AC().map(({n,i})=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button id="mic${i}" onclick="mic(${i})">🎤</button><button id="ped${i}" onclick="pedir(${i})">📲 Pedir</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('');$('gtPanel').hidden=!AC().length}
+function cuadros(){setTimeout(prevs,0);$('cuadros').innerHTML=AC().map(({n,i})=>`<div class="cl"></div><div class="row" style="margin-top:12px"><label style="flex:1">${esc(n)}</label><button onclick="chat(${i})">Chat</button><button id="ped${i}" onclick="pedir(${i})">📲 Pedir</button><button onclick="pg(${i})">📋 Pegar</button></div><p class="mu pv" id="pv${i}" onclick="repite(${i})"></p><textarea id="ta${i}" placeholder="Pega aquí el WhatsApp de ${esc(n)}..."></textarea><button class="pri" onclick="guardar(${i})" style="margin-top:0">💾 Guardar ${esc(n)}</button><pre id="st${i}" style="display:none"></pre>`).join('');$('gtPanel').hidden=!AC().length}
 async function pg(i){try{const t=await navigator.clipboard.readText();const e=$('ta'+i);e.value=(e.value?e.value+'\n':'')+t}catch(e){alert('Mantén pulsado el cuadro y elige Pegar')}}
-// ---- Dictado por voz (micrófono de cada cliente) ----
-let rec=null,recI=-1,recOn=false,lastV=0;
-function micStop(ab){recOn=false;if(rec){const r=rec;rec=null;if(ab){r.onend=null;r.onresult=null;r.onerror=null}try{ab?r.abort():r.stop()}catch(e){try{r.stop()}catch(x){}}}document.querySelectorAll('[id^=mic]').forEach(b=>{b.textContent='🎤';b.classList.remove('rec')})}
-function mic(i){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){alert('Este navegador no tiene dictado por voz. Usa el micrófono del teclado del móvil.');return}
- if(recOn){const igual=recI===i;micStop();if(igual)return}
- recI=i;recOn=true;lastV=Date.now();const e=$('ta'+i),b=$('mic'+i);b.textContent='⏹️';b.classList.add('rec');
- const go=()=>{rec=new SR();rec.lang='es-ES';rec.interimResults=false;rec.continuous=false;
-  rec.onresult=ev=>{lastV=Date.now();for(let k=ev.resultIndex;k<ev.results.length;k++)if(ev.results[k].isFinal){const t=ev.results[k][0].transcript.trim();if(t)e.value=(e.value&&!/\n$/.test(e.value)?e.value+'\n':e.value)+t}};
-  rec.onerror=ev=>{recOn=false;if(ev.error==='not-allowed'||ev.error==='service-not-allowed')alert('Permite el micrófono para esta página.')};
-  rec.onend=()=>{if(recOn&&Date.now()-lastV<25000){try{go()}catch(x){micStop()}}else micStop()};
-  rec.start()};
- go()}
 // ---- Pedido anterior encima de cada cuadro ----
 function prevs(){const f=$('fecha').value;if(!f)return;
  AC().forEach(({n,i})=>{const e=$('pv'+i);if(!e)return;
@@ -351,7 +336,7 @@ async function guardar(i){
  if(guardando)return;
  const d=$('fecha').value;if(!d){alert('Elige el día');return}
  guardando=true;$('gt').disabled=true;$('gtEstado').textContent='';
- micStop(true);
+ 
  try{if(await preparaYGuarda(i,d,$('ta'+i).value.trim()))sync()}
  finally{guardando=false;$('gt').disabled=false}}
 async function guardarTodos(){
@@ -359,7 +344,7 @@ async function guardarTodos(){
  const d=$('fecha').value;if(!d){alert('Elige el día');return}
  const es=$('gtEstado'),trabajos=AC().map(({n,i})=>({n,i,t:$('ta'+i).value.trim()})).filter(x=>x.t);
  if(!trabajos.length){es.textContent='No hay pedidos escritos para guardar.';return}
- guardando=true;$('gt').disabled=true;micStop(true);
+ guardando=true;$('gt').disabled=true;
  let n=0,pendientes=[];
  try{
   for(const x of trabajos){
@@ -535,6 +520,8 @@ function setPh(i,v){v=(v||'').trim();if(v)D.phones[i]=v;else delete D.phones[i];
 function waNum(v){let d=String(v||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))d=d.slice(1);else if(d.startsWith('00'))d=d.slice(2);else if(/^[6789]\d{8}$/.test(d))d='34'+d;return /^\d{8,15}$/.test(d)?d:''}
 function pedir(i){const n=waNum(D.phones[i]);if(!n){alert('Pon primero el teléfono de '+D.clients[i]+' en Ajustes.');return}
  window.open('https://wa.me/'+n+'?text='+encodeURIComponent('Hola, buenas, ¿para mañana qué pan necesitas?'),'_blank')}
+function chat(i){const n=waNum(D.phones[i]);if(!n){alert('Pon primero el teléfono de '+D.clients[i]+' en Ajustes.');return}
+ window.open('https://wa.me/'+n,'_blank','noopener,noreferrer')}
 function addC(){const n=$('nc').value.trim();if(!n)return;
  if(AC().some(c=>na(c.n)===na(n))){alert('Ya existe un cliente con ese nombre');return}
  D.clients.push(n);const ph=($('nph').value||'').trim();if(ph)D.phones[D.clients.length-1]=ph;save();$('nc').value='';$('nph').value='';cuadros();dias();rendA();sync()}
@@ -610,7 +597,7 @@ function auto(){sync()}
 function reintenta(){if(!localStorage.getItem(PK)||dg)return;try{const g=JSON.parse(localStorage.getItem(TK)||'null');if(g&&Date.now()<g.ex-30000)drive()}catch(e){}}
 window.addEventListener('online',reintenta);
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden)micStop(true);else reintenta()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reintenta()});
 iniFecha();$('sd').value=iso(new Date());$('mes').value=iso(new Date()).slice(0,7);
 cuadros();show(0);banner();reintenta();
 </script></body></html>
