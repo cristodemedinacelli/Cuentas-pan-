@@ -170,7 +170,17 @@ let ANS=new Map(),DB=new Map(),DRY=0;
 const dud=(k,o)=>{if(!DRY&&!DB.has(k))DB.set(k,{...o,key:k})};
 const estricto=i=>na(D.clients[i]||'').trim()==='marilo';
 const claveExacta=s=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('es');
-function exacto(n,precios=D.prices){const k=claveExacta(n);return Object.keys(precios).find(a=>claveExacta(a)===k)}
+// singular/plural del mismo pan («un antequeranillo» = «Antequeranillos»): no preguntar si solo cuadra con uno
+const variantesSP=s=>{const w=claveExacta(s).split(' '),u=w[w.length-1],o=new Set([u]);
+ if(u.endsWith('ces'))o.add(u.slice(0,-3)+'z');
+ if(u.endsWith('es')&&u.length>3)o.add(u.slice(0,-2));
+ if(u.endsWith('s')&&u.length>2)o.add(u.slice(0,-1));
+ if(u.endsWith('z'))o.add(u.slice(0,-1)+'ces');
+ else if(/[aeiouáéíóú]$/.test(u))o.add(u+'s');
+ else if(!u.endsWith('s'))o.add(u+'es');
+ return[...o].map(v=>w.length>1?w.slice(0,-1).join(' ')+' '+v:v)};
+function exacto(n,precios=D.prices){const k=claveExacta(n),d=Object.keys(precios).find(a=>claveExacta(a)===k);if(d)return d;
+ const m=Object.keys(precios).filter(a=>variantesSP(a).includes(k));return m.length===1?m[0]:undefined}
 function datosEstricto(p){
  p=p.replace(EMO,'').replace(/^[\s¡¿!?.:]+|[\s¡¿!?.:]+$/g,'');
  if(exacto(p))return{n:p,q:1};
@@ -198,6 +208,7 @@ function resuelve(n,q,tag){const r=match(n),key=na(n);
  if(ANS.has(key)){const a=ANS.get(key);return a===''?{ign:1}:[a,q,'',n,0,tag]}
  const al=Object.prototype.hasOwnProperty.call(D.alias,key)?D.alias[key]:null;
  if((!r||r.w)&&al&&(al in D.prices))return[al,q,'',n,0,tag];
+ if(!r||r.w){const ex=exacto(n);if(ex)return[ex,q,'',n,0,tag]}
  if(!r)return null;
  if(r.w)dud(key,{t:n,kind:'a',guess:r.k,alts:r.alts});
  return[r.k,q,r.w,n,0,tag]}
@@ -453,7 +464,7 @@ function revisa(i,p,altas){return new Promise(ok=>{
   ov.querySelectorAll('.rq').forEach(e=>e.onchange=()=>{const v=parseFloat(e.value);if(v>0)R[e.dataset.d][e.dataset.a]=v;else delete R[e.dataset.d][e.dataset.a];pinta()});
   ov.querySelectorAll('.rx').forEach(e=>e.onclick=()=>{delete R[e.dataset.d][e.dataset.a];pinta()});
   ov.querySelectorAll('.rad').forEach(e=>e.onclick=()=>{const k=e.dataset.k,d=e.dataset.d,t=$('ra'+k).value.trim(),q=parseFloat($('rn'+k).value)||1;if(!t)return;
-   const estr=estricto(i),ex=estr?exacto(t,precios):Object.keys(D.prices).find(x=>na(x)===na(t)),r=ex?{k:ex}:estr?null:match(t);
+   const estr=estricto(i),ex=exacto(t,estr?precios:D.prices),r=ex?{k:ex}:estr?null:match(t);
    if(!r){alert('«'+t+'» no está en la lista de panes. Elige uno de los que salen al escribir, o añádelo antes en Ajustes.');return}
    if(!ex&&r.w&&!confirm('¿Quieres decir «'+r.k+'»?'))return;
    R[d][r.k]=(R[d][r.k]||0)+q;pinta()})};
