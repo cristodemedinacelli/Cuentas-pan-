@@ -346,10 +346,12 @@ function nomWA(a,q){
  return q+' '+(/^cuarto/i.test(m[1])?'1/4':'1/2')+' '+nombre;
 }
 let WA='';
-function wa(){const f=$('fecha').value,e=$('wa');if(!f||!e)return;
+function textoWA(f){
  const L=AC().map(({n,i})=>({n,i,o:(D.days[f]||{})[i]})).filter(x=>x.o&&Object.keys(x.o).length);
- if(!L.length){WA='';e.innerHTML='';return}
- WA='Pedido '+dl(f)+'\n\n'+L.map(x=>'*'+x.n+'*\n'+lineas(f,x.i,x.o,nomWA).join('\n')).join('\n\n');
+ return L.length?'Pedido '+dl(f)+'\n\n'+L.map(x=>'*'+x.n+'*\n'+lineas(f,x.i,x.o,nomWA).join('\n')).join('\n\n'):'';
+}
+function wa(){const f=$('fecha').value,e=$('wa');if(!f||!e)return;
+ WA=textoWA(f);if(!WA){e.innerHTML='';return}
  e.innerHTML='<div class="card"><h2>📲 Para el grupo de WhatsApp</h2><pre>'+esc(WA)+'</pre><button class="pri" style="margin-top:0" onclick="cpWA()">📋 Copiar para WhatsApp</button></div>'}
 function cpWA(){navigator.clipboard.writeText(WA).then(()=>alert('Copiado'),()=>alert('No se pudo copiar'))}
 function repite(i){const e=$('ta'+i);if(!e.value.trim())e.value='lo mismo'}
@@ -386,6 +388,10 @@ async function guardarTodos(){
    else pendientes.push(x.n);
   }
   es.textContent=`Guardados: ${n} de ${trabajos.length}.`+(pendientes.length?' Sin guardar: '+pendientes.join(', ')+'.':'');
+  if(n===trabajos.length&&trabajos.length===AC().length){
+   try{await navigator.clipboard.writeText(textoWA(d));es.textContent+=' Mensaje del día copiado para WhatsApp; no se ha enviado.'}
+   catch(e){es.textContent+=' No se pudo copiar automáticamente. Usa «Copiar para WhatsApp» abajo.'}
+  }else es.textContent+=' No se ha copiado el mensaje automáticamente.';
  }finally{
   guardando=false;$('gt').disabled=false;
   if(n)sync();
