@@ -39,6 +39,12 @@ pre{white-space:pre-wrap;font-size:.86rem;background:var(--bg);border:1px solid 
 .dia{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--bd);padding:6px 0;font-size:.88rem}
 .dia button{min-height:36px;background:#3a1a17;color:#f2a39c;flex:none}
 .tot{font-size:1.1rem;font-weight:800;color:var(--ac);margin-top:6px}
+details.cli summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-weight:700;list-style:none;-webkit-tap-highlight-color:transparent}
+details.cli summary::-webkit-details-marker{display:none}
+details.cli summary::after{content:'\25B8';color:var(--mu);flex:none;transition:transform .15s}
+details.cli[open] summary::after{transform:rotate(90deg)}
+details.cli summary .tot{margin:0;font-size:1rem}
+details.cli[open] summary{margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
 </style></head><body>
 <h1>🍞 Cuentas del pan</h1>
 <div id="pb" onclick="sync()" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#a8322a;color:#fff;padding:12px;text-align:center;font-weight:700;font-size:.85rem">⚠️ Cambios sin subir a Drive · toca para subirlos</div>
@@ -518,7 +524,7 @@ function rendS(){T=[];const m=mon(fi($('sd').value||iso(new Date())));const days
   const head=n+' — semana '+dm(days[0])+' al '+dm(days[6]);
   const txt=head+'\n'+(c.rows.length?c.rows.map(r=>dl(r.d)+': '+r.txt+' = '+eur(r.t)).join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL SEMANA: '+eur(c.t):'Sin pedidos');
   const filas=c.rows.map(r=>`<div class="dia"><span>${esc(dl(r.d))}: ${esc(r.txt)}<br><b>${eur(r.t)}</b></span><button onclick="del('${r.d}',${i})">✕</button></div>`).join('');
-  return '<div class="card">'+bloque('<h2>'+esc(n)+'</h2>'+filas+'<div class="tot">Total semana: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+pend(i)+'</div>'}).join('')}
+  return '<div class="card"><details class="cli"><summary>'+esc(n)+'<span class="tot">'+eur(c.t)+'</span></summary>'+bloque(filas+'<div class="tot">Total semana: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+pend(i)+'</details></div>'}).join('')}
 function del(d,i){if(!confirm('¿Borrar '+dl(d)+' de '+D.clients[i]+'?'))return;delete D.days[d][i];if(!Object.keys(D.days[d]).length)delete D.days[d];D.del.push(d+'|'+i);delete D.notes[d+'|'+i];save();rendS();sync()}
 
 function rendM(){T=[];const v=$('mes').value||iso(new Date()).slice(0,7);const[y,mo]=v.split('-').map(Number);
@@ -530,7 +536,7 @@ function rendM(){T=[];const v=$('mes').value||iso(new Date()).slice(0,7);const[y
    const e='Semana '+dm(ds[0])+' al '+dm(ds[ds.length-1])+': '+eur(c.t)+'  → acumulado '+eur(ac);l.push(e)}
   const c=cuenta(i,all);
   const txt=n+' — '+nom+'\n'+(l.length?l.join('\n')+'\n\n'+arts(c.tot)+'\n\nTOTAL DEL MES: '+eur(c.t):'Sin pedidos');
-  return '<div class="card">'+bloque('<h2>'+esc(n)+'</h2><div class="tot">Total del mes: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+pend(i)+'</div>'}).join('')}
+  return '<div class="card"><details class="cli"><summary>'+esc(n)+'<span class="tot">'+eur(c.t)+'</span></summary>'+bloque('<div class="tot">Total del mes: '+eur(c.t)+'</div>'+(c.sp.length?'<p class="mu">⚠️ Sin precio: '+esc(c.sp.join(', '))+'</p>':''),txt)+pend(i)+'</details></div>'}).join('')}
 
 function rendAl(){
  const filas=(dict,fn)=>Object.keys(dict).filter(x=>dict[x]).map(x=>`<div class="row"><span style="flex:1">${esc(x)} → <b>${esc(dict[x])}</b></span><button data-k="${esc(x)}" onclick="${fn}(this.dataset.k)" style="min-height:36px;background:#3a1a17;color:#f2a39c;flex:none">✕</button></div>`).join('');
