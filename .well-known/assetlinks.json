@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.cuentaspan.app",
+      "sha256_cert_fingerprints": [
+        "44:08:CE:2C:B1:BF:F4:F9:D8:D9:9C:D0:BD:16:A1:B5:AB:5E:0C:97:F1:C6:16:45:20:0A:31:AC:B8:0B:52:36"
+      ]
+    }
+  }
+]
