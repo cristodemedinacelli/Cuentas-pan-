@@ -45,7 +45,9 @@ details.cli summary::after{content:'\25B8';color:var(--mu);flex:none;transition:
 details.cli[open] summary::after{transform:rotate(90deg)}
 details.cli summary .tot{margin:0;font-size:1rem}
 details.cli[open] summary{margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
-</style></head><body>
+</style><link rel="stylesheet" href="drive-duplicados.css">
+<script src="drive-duplicados.js"></script>
+</head><body>
 <h1>🍞 Cuentas del pan</h1>
 <div id="pb" onclick="sync()" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#a8322a;color:#fff;padding:12px;text-align:center;font-weight:700;font-size:.85rem">⚠️ Cambios sin subir a Drive · toca para subirlos</div>
 <div class="tabs">
@@ -629,8 +631,8 @@ function tok(){return new Promise((ok,ko)=>{rej=ko;
  tc=tc||google.accounts.oauth2.initTokenClient({client_id:CFG.cid,scope:'https://www.googleapis.com/auth/drive.file',callback:()=>{},error_callback:()=>rej&&rej('no se pudo iniciar sesión con Google')});
  tc.callback=r=>{if(r.error)return ko('no se pudo iniciar sesión con Google');localStorage.setItem(TK,JSON.stringify({t:r.access_token,ex:Date.now()+(+r.expires_in||3600)*1000}));ok(r.access_token)};
  tc.requestAccessToken(CFG.acc?{prompt:'',hint:CFG.acc}:{prompt:''})})}
-async function buscar(t){const r=await ft('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("name = '"+FN+"' and trashed = false")+'&fields=files(id)',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return(await r.json()).files[0]||null}
-async function bajar(t,id){const r=await ft('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return r.json()}
+async function buscar(t){const archivos=await SelectorArchivosDrive.listar(t,FN,ft);return SelectorArchivosDrive.elegir(FN,'Copia de seguridad',archivos,async f=>SelectorArchivosDrive.contarCuentas(await bajar(t,f.id)))}
+async function bajar(t,id){const r=await ft('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:H(t)});if(!r.ok)throw 'error '+r.status;return r.json()}
 async function subir(t,id,obj){const j=JSON.stringify(obj),ct='application/json; charset=UTF-8';let r;
  if(id)r=await ft('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:{...H(t),'Content-Type':ct},body:j});
  else{const b='cp'+Date.now();r=await ft('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{...H(t),'Content-Type':'multipart/related; boundary='+b},body:'--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+JSON.stringify({name:FN,mimeType:'application/json'})+'\r\n--'+b+'\r\nContent-Type: '+ct+'\r\n\r\n'+j+'\r\n--'+b+'--'})}
@@ -646,7 +648,7 @@ let dg=null,dq=false,LAST=null,SQ=0,SY=null;
 const ft=(u,o)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
 // una sola subida a la vez; si llega otra mientras tanto, se repite al terminar (así nunca se queda nada sin subir)
 function drive(){if(dg){dq=true;return dg}
- dg=(async()=>{try{do{dq=false;LAST=await Promise.race([driveRun(),new Promise(r=>setTimeout(()=>r('la conexión tarda demasiado'),60000))])}while(dq)}finally{dg=null}return LAST})();return dg}
+ dg=(async()=>{try{do{dq=false;LAST=await driveRun()}while(dq)}finally{dg=null}return LAST})();return dg}
 function banner(){const b=$('pb');if(b)b.style.display=localStorage.getItem(PK)?'':'none'}
 function prog(p,t){const b=$('syb');if(b)b.style.width=p+'%';const m=$('sym');if(m&&t)m.textContent=t}
 function syCierra(){if(SY){SY.remove();SY=null}}
@@ -664,7 +666,9 @@ async function sync(){const id=++SQ;localStorage.setItem(PK,'1');banner();
   $('syx').innerHTML='<button class="pri" id="syr">🔄 Reintentar ahora</button><button class="pri" style="background:#2a3247;color:var(--tx)" id="syc">Cerrar (se quedan pendientes)</button>';
   $('syr').onclick=()=>sync();$('syc').onclick=syCierra}}
 async function driveRun(){say('☁️ Conectando con Drive...');
- try{prog(15,'Conectando con Google…');const t=await tok();prog(30,'Buscando la copia…');const f=await buscar(t);prog(45,'Descargando…');const rem=f?await bajar(t,f.id):{},antes=D.clients.join();prog(60,'Juntando datos…');
+ try{prog(15,'Conectando con Google…');let reloj;const t=await Promise.race([tok(),new Promise((_,r)=>{reloj=setTimeout(()=>r('la conexión con Google tarda demasiado'),45000)})]).finally(()=>clearTimeout(reloj));prog(30,'Buscando la copia…');const f=await buscar(t);prog(45,'Descargando…');const rem=f?await bajar(t,f.id):{},antes=D.clients.join();
+  if(f&&(!rem||typeof rem!=='object'||Array.isArray(rem)||!rem.days||!rem.prices))throw 'la copia de Drive no se ha podido leer';
+  f?.recordar?.();prog(60,'Juntando datos…');
   D.days=fus(rem);for(const k in(rem.billed||{})){const l=D.billed[k],r=rem.billed[k];if(l===undefined)D.billed[k]=r;else if(l&&r&&r>l)D.billed[k]=r}D.notes={...(rem.notes||{}),...D.notes};for(const k in D.notes){const[dd,cc]=k.split('|');if(!(D.days[dd]&&D.days[dd][cc]))delete D.notes[k]}D.alias={...(rem.alias||{}),...D.alias};D.aliasEstricto={...(rem.aliasEstricto||{}),...D.aliasEstricto};D.gone={...(rem.gone||{}),...D.gone};D.phones={...(rem.phones||{}),...D.phones};
   if((D.fresh||!Object.keys(D.prices).length)&&rem.prices&&Object.keys(rem.prices).length)D.prices=rem.prices;
   delete D.fresh;
@@ -673,7 +677,7 @@ async function driveRun(){say('☁️ Conectando con Drive...');
   prog(75,'Subiendo a Drive…');await subir(t,f&&f.id,{app:'cuentas-pan',fecha:new Date().toISOString(),clients:D.clients,prices:D.prices,alias:D.alias,aliasEstricto:D.aliasEstricto,gone:D.gone,phones:D.phones,notes:D.notes,billed:D.billed,days:D.days});
   D.del=[];save();if(D.clients.join()!=antes)cuadros();localStorage.removeItem(PK);banner();prog(95,'Terminando…');
   say('☁️ Copia guardada en Drive ('+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+')');return null
- }catch(e){const m=(e&&e.name==='AbortError')?'la conexión tarda demasiado':(e instanceof TypeError?'sin conexión':String((e&&e.message)||e));
+ }catch(e){const m=e?.codigo==='DUPLICADOS_SIN_ELEGIR'?'no has elegido un archivo; los duplicados quedan intactos':e?.codigo==='ARCHIVO_ELEGIDO_NO_DISPONIBLE'?'no se encuentra el archivo elegido; comprueba tu cuenta o recupera el archivo en Drive':e?.codigo==='BUSQUEDA_FALLIDA'?(e.mensaje||'no se ha podido buscar la copia en Drive'):(e&&e.name==='AbortError')?'la conexión tarda demasiado':(e instanceof TypeError?'sin conexión':String((e&&e.message)||e));
   say('⚠️ No se ha subido a Drive ('+m+'). Está guardado en el móvil.');return m}}
 function auto(){sync()}
 // si quedó algo sin subir (sin conexión, cierre...), se reintenta solo al abrir, al volver la conexión o al volver a la app
